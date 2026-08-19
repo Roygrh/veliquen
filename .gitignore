@@ -1,0 +1,66 @@
+planning/
+
+# --- Scala / sbt ---
+target/
+project/target/
+project/project/
+project/plugins/project/
+.bsp/
+.bloop/
+.metals/
+metals.sbt
+*.class
+*.log
+
+# --- Java ---
+*.jar
+*.war
+hs_err_pid*
+replay_pid*
+
+# --- Environment and secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+credentials
+secrets/
+
+# --- Local data and generated artifacts ---
+data/local/
+data/generated/
+*.parquet
+*.db
+dump.rdb
+
+# --- Test and coverage output ---
+coverage/
+scoverage-report/
+test-output/
+*.hprof
+
+# --- Load test results ---
+ops/load/results/
+gatling-results/
+
+# --- Structurizr generated output (workspace.dsl IS tracked) ---
+docs/architecture/structurizr/*.json
+docs/architecture/structurizr/.structurizr/
+
+# --- Node (only for the console module) ---
+node_modules/
+npm-debug.log*
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
