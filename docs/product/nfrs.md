@@ -1,4 +1,4 @@
-# Non-Functional Requirements — F0-3
+# Non-Functional Requirements — F0-4
 
 > **Provenance rule.** Every number carries an origin tag:
 > `[business]` — stated by a stakeholder in an interview, citable to a turn.
@@ -21,8 +21,8 @@
 |---|---|---|---|---|---|---|
 | NFR-01 | Catalog detail read, cache miss | p95 < 120 ms, p99 < 300 ms | `[engineering]` | Budget set so that a five-call analyst workflow stays under one second end to end | `CatalogReadLatencySpec`, load profile `catalog-read` | A-1 |
 | NFR-02 | Catalog list with cursor pagination | p95 < 200 ms at any page depth | `[engineering]` | Derived from NFR-13 constant-cost property | `DatasetKeysetPaginationSpec` | A-1 |
-| NFR-03 | Keyword search | p95 < 300 ms | `[business]` | INT-01 §16 — "under half a second I use it"; keyword mode should feel instant | load profile `search-keyword` | A-3 |
-| NFR-04 | Hybrid and semantic search | p95 < 800 ms, p99 < 1,500 ms | `[business]` | INT-01 §16 — usable under one second; abandoned over two | load profile `search-hybrid` | A-4 |
+| NFR-03 | Keyword search | p95 < 300 ms | `[business]` | INT-01 §16 — "under half a second I use it"; keyword mode should feel instant. The percentile formulation (p95) is an engineering hardening of the stated threshold | load profile `search-keyword` | A-3 |
+| NFR-04 | Hybrid and semantic search | p95 < 800 ms, p99 < 1,500 ms | `[business]` | INT-01 §16 — usable under one second; abandoned over two. The split into p95/p99 is an engineering hardening of the stated threshold | load profile `search-hybrid` | A-4 |
 | NFR-05 | Search abandonment ceiling | No search response exceeds 2,000 ms; the request is shed instead | `[business]` | INT-01 §16 — over two seconds the tool is abandoned and users revert to asking colleagues | `LoadSheddingSpec` | A-4 |
 | NFR-06 | Lineage traversal, bounded depth 5 | p95 < 500 ms | `[engineering]` | Depth bound chosen so the query cannot degenerate on a dense graph | `LineageTraversalSpec` | A-2 |
 | NFR-07 | Authorization decision, cached | p95 < 20 ms | `[engineering]` | The decision sits on the critical path of every governed read; budget must be a small fraction of NFR-01 | `PolicyDecisionSpec`, `FailClosedAuthorizationSpec` | A-6 |
@@ -32,9 +32,9 @@
 
 | ID | Requirement | Target | Provenance | Source | Verified by | First iteration |
 |---|---|---|---|---|---|---|
-| NFR-09 | Full daily close ingestion completes within 45 minutes of the last file arriving | 45 min for VD-2 (~12.4M rows) → sustained ≥ 4,600 rows/s | `[business]` | INT-04 §6 | load profile `close-ingest` | B-1 |
+| NFR-09 | Full daily close ingestion completes within 45 minutes of the last file arriving | 45 min for VD-2 (~12.4M rows) → sustained ≥ 4,600 rows/s. Derivation: 12.4M ÷ 2,700 s = 4,593 rows/s; the target is rounded up, so it is stricter than the derived figure | `[business]` | INT-04 §6 | load profile `close-ingest` | B-1 |
 | NFR-10 | Close data is queryable by 06:00 ET | Hard deadline | `[business]` | INT-04 §6 — analysts start at 06:00 | end-to-end `close-window` scenario | P-3 |
-| NFR-11 | A slow source system does not delay other concurrent batches | Per-source isolation; the p95 of unaffected batches degrades by < 10%. Bulkhead sized for the overlap case: 2 concurrent heavy batches (6.1M + 2.4M rows) plus 3 light ones | `[business]` | INT-04 §4 — ~9.95M rows from five systems in 75 minutes, the two heaviest overlapping for 10 minutes at ~8.5M rows in flight; `source-systems.md` §2.1 | `SourceSystemBulkheadSpec` | B-1 |
+| NFR-11 | A slow source system does not delay other concurrent batches | Per-source isolation; the p95 of unaffected batches degrades by < 10%. Bulkhead sized for the overlap case: 2 concurrent heavy batches (6.1M + 2.4M rows) plus 3 light ones | `[engineering]` | The isolation need and the volumes are business (INT-04 §4 — ~9.95M rows from five systems in 75 minutes, the two heaviest overlapping for 10 minutes at ~8.5M rows in flight; `source-systems.md` §2.1). The 10% degradation allowance is a self-imposed budget: no stakeholder stated a tolerable degradation, and an unstated bound would make the bulkhead untestable | `SourceSystemBulkheadSpec` | B-1 |
 | NFR-12 | Export payload streaming, single stream, local object storage | ≥ 100 MB/s sustained on reference hardware | `[engineering]` | Server side must not be the bottleneck; the auditor's constrained network is (INT-03 §8) | load profile `export-stream` | A-5 |
 | NFR-13 | Concurrent heavy downloads | ≥ 3 concurrent multi-GB downloads while catalog read p95 (NFR-01) degrades by < 20% | `[engineering]` | Bulkhead property; the number is a starting budget to be revised with the A-7 measurement | `HeavyDownloadBulkheadSpec` | A-5 |
 | NFR-14 | Full search index rebuild over the corpus | ≤ 6 h for VD-3 (~480k documents) | `[engineering]` | Rebuild must fit inside a weekend maintenance slot without spanning two | `ReindexThroughputSpec` | A-3 |
@@ -66,7 +66,7 @@ are asserted as invariants in CI and do not depend on the hardware they run on.
 
 | ID | Requirement | Target | Provenance | Source | Verified by | First iteration |
 |---|---|---|---|---|---|---|
-| NFR-25 | Projection lag from an event published by B to visibility in A's catalog and index. **Provisional — the mechanism is open decision OD-01** | p95 < 5 s, p99 < 15 s, ceiling 60 s | `[business]` | INT-01 §26 — "within a minute, honestly within seconds"; below the threshold at which an analyst assumes failure and repeats the work | `PromotionProjectionLagSpec`, lag metric | P-2 |
+| NFR-25 | Projection lag from an event published by B to visibility in A's catalog and index. **Provisional — the mechanism is open decision OD-01** | p95 < 5 s, p99 < 15 s, ceiling 60 s | `[business]` | INT-01 §26 — "within a minute, honestly within seconds"; below the threshold at which an analyst assumes failure and repeats the work. The 60 s ceiling is the stated minute; the p95/p99 split is an engineering hardening | `PromotionProjectionLagSpec`, lag metric | P-2 |
 | NFR-26 | Promotion events are prioritised over bulk reindex traffic. **Provisional — see OD-01** | Promotion lag holds NFR-25 while a full reindex runs | `[engineering]` | Conflict resolution C-02; the ceiling must survive the worst concurrent case | `ReindexPrioritySpec` | P-2 |
 | NFR-27 | Event delivery guarantee | At least once; all consumers idempotent | `[engineering]` | Outbox pattern; exactly-once is not offered and is not claimed | `IdempotentConsumerSpec` | B-6 |
 
@@ -77,7 +77,7 @@ are asserted as invariants in CI and do not depend on the hardware they run on.
 | NFR-28 | Reporting records and access events retained and queryable | 7 years, unsampled | `[regulatory]` | INT-02 §14; SOX-style ICFR record retention | `RetentionPolicySpec` | B-5 |
 | NFR-29 | Model evidence retained | 10 years | `[regulatory]` | INT-03 §10; SR 11-7 model risk practice as applied by the firm | `RetentionPolicySpec` | B-3 |
 | NFR-30 | Lineage of figures formally reported to a supervisor | Retained indefinitely | `[regulatory]` | INT-03 §10 | `RetentionPolicySpec` | B-3 |
-| NFR-31 | Aged audit events may leave the hot query path | Events older than 90 days may answer in ≤ 60 min; integrity verification must still hold | `[business]` | Conflict resolution C-03; INT-02 §16 concedes latency, INT-04 §12 requires the concession | `ColdAuditQuerySpec`, `AuditChainVerificationSpec` | B-5 |
+| NFR-31 | Aged audit events may leave the hot query path | Events older than 90 days may answer in ≤ 60 min; integrity verification must still hold | `[engineering]` | Conflict resolution C-03. The latency concession is business (INT-02 §16 — a four-year-old query may take an hour; INT-04 §12 relies on it), and the 60-minute answer time is that stated hour. The **90-day boundary is engineering**: nobody stated where the hot path ends, and the number is chosen so that a full quarter-end cycle stays hot | `ColdAuditQuerySpec`, `AuditChainVerificationSpec` | B-5 |
 | NFR-32 | Export payload lifetime | 14 days default, extendable per export | `[business]` | INT-04 §14 | `ExportLifecycleStateSpec` | A-5 |
 | NFR-33 | Export manifest lifetime | Permanent and immutable | `[business]` | INT-03 §12; conflict resolution C-04 | `ExportManifestImmutabilitySpec` | A-5 |
 | NFR-34 | Reproduction of a reported figure on request | ≤ 4 h, same business day | `[business]` | INT-03 §18 | end-to-end `reproduce-figure` scenario | P-1 |
@@ -100,7 +100,7 @@ are asserted as invariants in CI and do not depend on the hardware they run on.
 |---|---|---|---|---|---|---|
 | NFR-42 | Correlation identifier present on every log line and propagated across the service boundary | 100% of requests | `[business]` | INT-04 §26 | `CorrelationPropagationSpec` | A-0 |
 | NFR-43 | Startup fails loudly and immediately on missing or invalid mandatory configuration | Never mid-request | `[engineering]` | Plan §7.3 | `ConfigValidationSpec` | A-0 |
-| NFR-44 | Graceful shutdown drain deadline | Configurable, default 120 s, changeable without a release | `[business]` | INT-04 §22 | `GracefulDrainDeadlineSpec` | A-0 |
+| NFR-44 | Graceful shutdown drain deadline | Configurable, default 120 s, changeable without a release | `[engineering]` | Configurability without a release is business (INT-04 §22). The 120 s default is a self-imposed budget: it is the largest drain that fits inside a rolling deployment step, and no stakeholder stated a value | `GracefulDrainDeadlineSpec` | A-0 |
 | NFR-45 | Every migration is backward compatible with the previous release for at least one deployment cycle | Enforced, not conventional | `[business]` | INT-04 §20 | `BackwardCompatibleMigrationSpec` | A-1 |
 | NFR-46 | Performance regression gate in CI | Build fails if p95 of a guarded profile worsens by more than 15% against the stored baseline | `[engineering]` | Plan §8.5; a baseline without a gate is a document, not a control | CI job `perf-regression` | A-7 |
 
@@ -125,7 +125,7 @@ number in this repository may be described as achieved.
 
 | Tag | Count | Meaning |
 |---|---|---|
-| `[business]` | 19 | Traceable to a numbered interview turn |
+| `[business]` | 16 | Traceable to a numbered interview turn |
 | `[regulatory]` | 5 | Imposed by a framework or by the OCPS as modelled |
-| `[engineering]` | 22 | Self-imposed budget, reasoning stated in the Source column |
+| `[engineering]` | 25 | Self-imposed budget, reasoning stated in the Source column |
 | **Total** | **46** | Of which measured: **0** |

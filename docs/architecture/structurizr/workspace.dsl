@@ -21,7 +21,7 @@ workspace "Veliquen" "Regulatory data discovery, control and evidence platform f
 
         veliquen = softwareSystem "Veliquen" "Catalogues regulated data assets, makes them discoverable and retrievable, governs access to them, and captures reproducible evidence for every reported figure." {
             tags "Veliquen"
-            /* Containers are added in Phase 0 block 2, deliverable F0-5. */
+            /* Containers are added in Phase 0 block 2, as diagram 3. */
         }
 
         coreBanking = softwareSystem "Core Banking Ledger" "Loans and deposits. Daily position delivery inside the evening close window." "SourceSystem"

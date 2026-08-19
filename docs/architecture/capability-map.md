@@ -78,7 +78,7 @@ journey
 
 | Step | Today | With Veliquen | Requirement |
 |---|---|---|---|
-| Locate the figure's data snapshot | Ask, wait, receive a spreadsheet | One identifier resolving to exactly one immutable snapshot | REQ-B-09, REQ-A-07 |
+| Locate the figure's data snapshot | Ask, wait, receive a spreadsheet | One identifier resolving to exactly one immutable snapshot | REQ-A-19, REQ-B-09, REQ-A-07 |
 | Establish what calculated it | Covering email, if recorded at all | Engine version and parameters captured at execution | REQ-B-07 |
 | Obtain the evidence | 3 days to 2 weeks, assembled by hand | Self-served, resumable, checksum-verified | REQ-A-13, REQ-A-14 |
 | Confirm approval separation | Org chart and assertion | Enforced by the system and recorded | REQ-B-11 |

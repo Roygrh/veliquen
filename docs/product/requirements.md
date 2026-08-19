@@ -1,4 +1,4 @@
-# Requirements and Traceability — F0-2
+# Requirements and Traceability — F0-3
 
 > **Closure rule, forwards.** Every requirement traces backwards to a specific interview
 > turn and forwards to an endpoint and the name of the test that verifies it. A requirement
@@ -26,7 +26,7 @@ requirements below only make sense in light of them.
 |---|---|---|---|---|
 | C-01 | Discoverability vs. classification | Risk analyst vs. Compliance | Metadata visible by default for `internal` and `confidential`; content gated. `restricted` is metadata-visible unless the document is marked fully hidden, **per document, by a senior approver who is not the asset owner** (INT-01 §24), with a recorded reason. Hidden assets appear on a compliance-reviewable exceptions register. | REQ-A-10, REQ-X-03, REQ-X-04, REQ-B-17 |
 | C-02 | Read-model freshness vs. eventual consistency | Risk analyst vs. architecture | **OPEN — see §1.1.** A latency budget was proposed and rejected as a resolution. Both positions stand. | REQ-A-16, NFR-25, NFR-26 |
-| C-03 | Total retention vs. storage cost | Compliance vs. Platform | Retain 100% of events for 7 years; sampling rejected. Aged events may leave the hot query path and answer slowly, provided integrity verification still holds. | REQ-B-14, REQ-B-15, NFR-22 |
+| C-03 | Total retention vs. storage cost | Compliance vs. Platform | Retain 100% of events for 7 years; sampling rejected. Aged events may leave the hot query path and answer slowly, provided integrity verification still holds. | REQ-B-14, REQ-B-15, NFR-28, NFR-31 |
 | C-04 | Export immutability vs. storage cost | Auditor vs. Platform | The **manifest** is immutable and permanent (kilobytes). The **payload** expires after 14 days by default and is regenerated on demand from the pinned snapshot, verified against the manifest hash before being served. | REQ-A-12, REQ-A-13, REQ-A-14 |
 | C-05 | Regeneration vs. re-derivation | Auditor vs. architecture | Regeneration replays from the pinned data snapshot and engine version. Re-deriving against current data is prohibited. Hash mismatch refuses service and raises an incident. | REQ-A-14, REQ-B-09 |
 | C-06 | Availability target vs. load shedding | Platform vs. architecture | Deliberate rejection under saturation is a requirement, not a fallback. Shed responses are excluded from the availability error budget when they carry a retry hint and are served within the shed latency budget. | REQ-X-05, NFR-38 (budget exclusion), NFR-39 (shed latency), NFR-36/37 (the budget itself) |
@@ -95,7 +95,7 @@ whose invariants include "expires" and whose instances sometimes never expire is
 enforced in exactly one place regardless of how many aggregates sit behind it — that is the
 property the unification was for, and splitting the model must not split it.
 
-**Owed to.** F0-4, Phase 0 block 2. This entry is an input to that deliverable.
+**Owed to.** F0-5, Phase 0 block 2. This entry is an input to that deliverable.
 
 ---
 
@@ -109,7 +109,7 @@ property the unification was for, and splitting the model must not split it.
 | REQ-A-04 | Datasets are listable with filters and cursor pagination whose cost does not grow with page depth | INT-01 §4; INT-04 §6 | `GET /api/v1/datasets` | `DatasetKeysetPaginationSpec` | Must |
 | REQ-A-05 | A new dataset version declares its schema and is classified as backward-compatible or breaking against the prior version | INT-01 §8 (F04) | `POST /api/v1/datasets/{id}/versions` | `SchemaCompatibilityClassificationSpec` | Must |
 | REQ-A-06 | A proposed schema can be checked for compatibility before the version is created | INT-01 §8 | `POST /api/v1/datasets/{id}/versions/{v}/compatibility` | `CompatibilityPreflightSpec` | Should |
-| REQ-A-07 | Lineage is queryable upstream (origin of a figure) and downstream (impact of a change) to a bounded depth | INT-01 §8, §10 (F06, F07) | `GET /api/v1/datasets/{id}/lineage` | `LineageTraversalSpec` | Must |
+| REQ-A-07 | Lineage is queryable upstream (origin of a figure) and downstream (impact of a change) to a bounded depth | INT-01 §8, §10, §30 (F06, F07, F19) | `GET /api/v1/datasets/{id}/lineage` | `LineageTraversalSpec` | Must |
 | REQ-A-08 | Faceted keyword search over the document corpus and catalog, with facets for year, legal entity, document type and submitted-vs-draft | INT-01 §14 (F10) | `GET /api/v1/search` | `FacetedSearchSpec` | Must |
 | REQ-A-09 | Semantic and hybrid retrieval modes, selectable per query, with snippet highlighting | INT-01 §12, §14 (F09) | `POST /api/v1/search/semantic` | `HybridRetrievalModeSpec` | Must |
 | REQ-A-10 | Search results include metadata for documents the caller may not read, excluding those explicitly marked hidden; hidden documents are absent, not redacted | INT-01 §22, §24; INT-02 §10 (C-01) | `GET /api/v1/search`, `GET /api/v1/search/facets` | `ClassifiedVisibilitySpec` | Must |
@@ -120,8 +120,8 @@ property the unification was for, and splitting the model must not split it.
 | REQ-A-15 | Export status is observable, including `pending`, `available`, `expired`, `regenerating`, `failed` | INT-01 §18; INT-04 §14 | `GET /api/v1/exports/{id}` | `ExportLifecycleStateSpec` | Must |
 | REQ-A-16 | A run promoted to official figure in Service B is visible in the catalog and in search within the projection lag budget. **Mechanism provisional — see OD-01** | INT-01 §26 (F17); C-02 | `GET /api/v1/datasets/{id}`, `GET /api/v1/search` | `PromotionProjectionLagSpec` | Must |
 | REQ-A-17 | Every catalog read response carries an `ETag`; conditional requests with `If-None-Match` return `304` | `[engineering]` — no interview origin. Cuts repeated-read cost at the 90-concurrent load of NFR-21, and supplies the precondition token that makes concurrent version creation (REQ-A-05) safe | `GET /api/v1/datasets/{id}` | `ConditionalGetSpec` | Should |
-| REQ-A-19 | A specific dataset version is retrievable by its identifier and returns the schema, lifecycle state and provenance as they stood at that version; superseded versions remain retrievable for the retention period | INT-03 §24 (F18), §10 (F08) | `GET /api/v1/datasets/{id}/versions/{v}` | `HistoricalVersionRetrievalSpec` | Must |
 | REQ-A-18 | Before serving a restricted asset or producing an export, Service A obtains an authorization decision from Service B and denies when that decision is unavailable | INT-02 §24 (F16) | all restricted-asset routes | `FailClosedAuthorizationSpec` | Must |
+| REQ-A-19 | A specific dataset version is retrievable by its identifier and returns the schema, lifecycle state and provenance as they stood at that version; superseded versions remain retrievable for the retention period | INT-03 §24 (F18), §10 (F08) | `GET /api/v1/datasets/{id}/versions/{v}` | `HistoricalVersionRetrievalSpec` | Must |
 
 ## 3. Requirement matrix — Service B (Veliquen Control)
 
@@ -140,8 +140,8 @@ property the unification was for, and splitting the model must not split it.
 | REQ-B-11 | A run is promoted to official figure only by a subject who is not its executor, with recorded approver, basis and timestamp | INT-02 §22 (F15) | `POST /api/v1/runs/{id}/promotion` | `PromotionSegregationOfDutiesSpec` | Must |
 | REQ-B-12 | Run and batch state changes are observable as a live stream with applied backpressure | INT-04 §2 (F01) | `GET /api/v1/runs/{id}/events` | `RunEventStreamSpec` | Should |
 | REQ-B-13 | An authorization decision is issued for a subject, action and resource, combining role and attribute rules against a versioned policy | INT-02 §8, §20 (F05, F14) | `POST /api/v1/authorization/decisions` | `PolicyDecisionSpec` | Must |
-| REQ-B-14 | Every access to regulated information is recorded as an audit event, unsampled, in the same transaction as the action it records | INT-02 §12, §16 (F08, F11); C-03 | all governed routes | `AuditWriteTransactionalitySpec` | Must |
-| REQ-B-15 | Audit events form a hash chain; the chain is verifiable over a range and exportable for offline verification | INT-03 §20 (F15, F16) | `GET /api/v1/audit/events` | `AuditChainVerificationSpec` | Must |
+| REQ-B-14 | Every access to regulated information is recorded as an audit event, unsampled, in the same transaction as the action it records | INT-02 §2, §12, §16 (F01, F08, F11); C-03 | all governed routes | `AuditWriteTransactionalitySpec` | Must |
+| REQ-B-15 | Audit events form a hash chain; the chain is verifiable over a range and exportable for offline verification | INT-02 §6, §28 (F04, F18); INT-03 §20 (F15, F16) | `GET /api/v1/audit/events` | `AuditChainVerificationSpec` | Must |
 | REQ-B-16 | Access grants are time-boxed with a 30-day default, expire automatically, and require four-eyes approval by a subject who is neither the requester nor able to self-grant | INT-02 §18, §20 (F12–F14) | `POST /api/v1/governance-requests`, `POST /api/v1/governance-requests/{id}/approval` | `TimeBoxedGrantExpirySpec`, `FourEyesApprovalSpec` | Must |
 | REQ-B-17 | Marking a governed asset fully hidden is a governance request requiring approval by a senior approver who is neither the requester nor the asset owner; the approval records approver, reason and timestamp, and is itself an audit event | INT-01 §24 (F16); INT-02 §10 (F06, F07) | `POST /api/v1/governance-requests`, `POST /api/v1/governance-requests/{id}/approval` | `AssetHidingApprovalSpec` | Must |
 
@@ -177,7 +177,7 @@ the count; they are mandated by REQ-X-02 and exist on both services.
 | A-05 | `GET /api/v1/datasets/{id}/versions/{v}` | Catalog | REQ-A-19 |
 | A-06 | `POST /api/v1/datasets/{id}/versions/{v}/compatibility` | Catalog | REQ-A-06 |
 | A-07 | `GET /api/v1/datasets/{id}/lineage` | Catalog | REQ-A-07 |
-| A-08 | `GET /api/v1/search` | Search | REQ-A-08, REQ-A-10 |
+| A-08 | `GET /api/v1/search` | Search | REQ-A-08, REQ-A-10, REQ-A-16 |
 | A-09 | `POST /api/v1/search/semantic` | Search | REQ-A-09 |
 | A-10 | `GET /api/v1/search/facets` | Search | REQ-A-11, REQ-A-10 |
 | A-11 | `POST /api/v1/exports` | Export | REQ-A-12 |
@@ -222,7 +222,7 @@ each stands on its own reasoning:
   previously had no forward trace at all.
 
   **This unifies the endpoint, not the model.** Whether an access grant and a hiding
-  decision are one aggregate or two is undecided and belongs to F0-4. Their lifecycles
+  decision are one aggregate or two is undecided and belongs to F0-5. Their lifecycles
   differ — a grant expires after 30 days (REQ-B-16, NFR-35), a hiding decision does not
   expire (REQ-B-17). Recorded as open decision OD-02.
 
@@ -255,9 +255,11 @@ Recorded so that a reviewer can see what was considered and why it is absent.
 | Requirements with a forward trace to an endpoint or explicit cross-cutting scope | 45 of 45 |
 | Requirements with a named verifying test | 45 of 45 |
 | **Endpoints in the inventory that are the forward trace of at least one requirement** | **29 of 29** |
-| Interview findings not represented by a requirement or a register entry | 0 |
+| Interview findings (74) traced to a requirement, an NFR or a register entry | 71 of 74 |
+| Findings represented as narrative context only, no requirement depends on them | 2 — INT-02-F02, INT-02-F03 (`scenario.md` §3.1) |
+| Findings with no forward representation anywhere | 1 — INT-01-F02 (OCPS filing deadline; context number, no dependent requirement) |
 | Conflicts with a recorded resolution | 5 of 6 |
 | Conflicts recorded as open, with both positions and a resolution test | 1 of 6 — OD-01, §1.1 |
-| Open decisions carried out of block 1 | 2 — OD-01 (owed to block 3), OD-02 (owed to F0-4) |
+| Open decisions carried out of block 1 | 2 — OD-01 (owed to block 3), OD-02 (owed to F0-5) |
 | **Items marked provisional pending OD-01** | **3 — REQ-A-16 (1 requirement), NFR-25 and NFR-26 (2 NFRs)** |
 | Firm requirements | 44 of 45 |
