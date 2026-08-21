@@ -97,6 +97,69 @@ property the unification was for, and splitting the model must not split it.
 
 **Owed to.** F0-5, Phase 0 block 2. This entry is an input to that deliverable.
 
+**RESOLVED in Phase 0 block 2.** Three aggregates: `GovernanceRequest` as the single control
+aggregate that owns approval, plus two outcome aggregates, `AccessGrant` and `HidingDecision`,
+neither of which contains approval logic. The unified endpoint stands and the four-eyes rule
+lives in exactly one place. Full reasoning in `../architecture/aggregates.md` §5.0.
+
+#### OD-03 — which operation approves a dataset version
+
+**Raised in Phase 0 block 2.**
+
+**The question.** Which operation moves a dataset version into the `approved` state, and who
+performs it?
+
+**Why it is open.** INT-01 §8 requires the lifecycle state to be visible and names `approved`
+as one of the four. REQ-A-02 and REQ-A-03 expose it. None of the 29 endpoints in §5 sets it:
+A-01 registers a dataset, A-04 creates a version, A-06 checks compatibility, and the three
+production states — `loaded`, `validated`, `superseded` — arrive from Service B by event.
+`approved` arrives from nowhere. No interview turn states who approves a dataset version;
+the two approval controls that *are* stated cover run promotion (INT-02 §22) and access
+grants (INT-02 §20), neither of which is this.
+
+**What any resolution must satisfy.** Any option carried into block 3 has to answer all three:
+
+1. Approval is an explicit operation with a named actor and a recorded timestamp. It is not a
+   side effect of a successful load or of a validation passing.
+2. It cannot be self-approval, consistent with the other three controls in the platform
+   (INT-02 §20, §22).
+3. It produces an audit event, like every other governed action (REQ-B-14).
+
+**Owed to.** Phase 0 block 3. Until it is decided, REQ-A-02 and REQ-A-03 are provisional in
+the part that concerns the `approved` state, and the `Dataset` aggregate is marked provisional
+in `../architecture/aggregates.md` §1.1.
+
+#### OD-04 — which service ingests the document corpus
+
+**Raised in Phase 0 block 2. CLOSED in Phase 0 block 2.**
+
+**The question.** Which service ingests the document corpus, S-19 to S-23 of
+`source-systems.md`?
+
+**Why it was open.** Service A serves search over the corpus (REQ-A-08, REQ-A-09, REQ-A-10)
+and no requirement says where the documents come from. Both readings were available: Service A
+ingesting what it serves, or Service B ingesting everything and publishing to Service A.
+
+**Resolution.** Service B ingests all 23 source systems, documents included. The
+`CorpusDocument` aggregate lives in the Ingestion context of Service B. Documents follow the
+continuous-stream profile of `source-systems.md` §2.2 — no staging batch, idempotent
+consumption, incremental indexing. Service B publishes events; Service A projects them into
+its search index, which is a read model and not a bounded context.
+
+The alternative was rejected because it would give Service A a write side for one class of
+governed asset and not the other, splitting classification and hiding enforcement (REQ-X-03,
+REQ-B-17) across both services for no gain.
+
+**On the absence of an endpoint.** Continuous ingestion arrives through a queue or an API
+adapter, not through one of the 29 HTTP endpoints in §5. No endpoint is missing and the
+inventory in §5 is unaffected.
+
+**Residual gap, carried to Phase 0 block 3.** No `REQ-` identifier covers document intake.
+REQ-A-08 and REQ-A-10 presuppose an ingested corpus and NFR-23 sizes it, but no requirement
+asks for the intake itself. The requirement is missing, not the design. Recorded here rather
+than added, because adding a requirement in block 2 without an elicitation trace is the
+failure the closure rules at the top of this file exist to prevent.
+
 ---
 
 ## 2. Requirement matrix — Service A (Veliquen Discovery)
@@ -104,8 +167,8 @@ property the unification was for, and splitting the model must not split it.
 | ID | Requirement | Source | Endpoint | Verifying test | Pri |
 |---|---|---|---|---|---|
 | REQ-A-01 | A data asset can be registered with owner, business line, sensitivity classification and declared schema | INT-01 §8 (F04) | `POST /api/v1/datasets` | `DatasetRegistrationSpec` | Must |
-| REQ-A-02 | A dataset exposes its current approved version distinctly from later unapproved versions | INT-01 §8 (F04) | `GET /api/v1/datasets/{id}` | `ApprovedVersionResolutionSpec` | Must |
-| REQ-A-03 | A dataset exposes an explicit lifecycle state: `loaded`, `validated`, `approved`, `superseded` | INT-01 §8 (F05) | `GET /api/v1/datasets/{id}` | `DatasetLifecycleStateSpec` | Must |
+| REQ-A-02 | A dataset exposes its current approved version distinctly from later unapproved versions. **Approving operation provisional — see OD-03** | INT-01 §8 (F04) | `GET /api/v1/datasets/{id}` | `ApprovedVersionResolutionSpec` | Must |
+| REQ-A-03 | A dataset exposes an explicit lifecycle state: `loaded`, `validated`, `approved`, `superseded`. **`approved` provisional — see OD-03** | INT-01 §8 (F05) | `GET /api/v1/datasets/{id}` | `DatasetLifecycleStateSpec` | Must |
 | REQ-A-04 | Datasets are listable with filters and cursor pagination whose cost does not grow with page depth | INT-01 §4; INT-04 §6 | `GET /api/v1/datasets` | `DatasetKeysetPaginationSpec` | Must |
 | REQ-A-05 | A new dataset version declares its schema and is classified as backward-compatible or breaking against the prior version | INT-01 §8 (F04) | `POST /api/v1/datasets/{id}/versions` | `SchemaCompatibilityClassificationSpec` | Must |
 | REQ-A-06 | A proposed schema can be checked for compatibility before the version is created | INT-01 §8 | `POST /api/v1/datasets/{id}/versions/{v}/compatibility` | `CompatibilityPreflightSpec` | Should |
