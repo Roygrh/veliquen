@@ -100,6 +100,7 @@ stateDiagram-v2
     queued --> running : scheduled, snapshot pinned
     running --> succeeded : artifacts produced
     running --> failed : execution error
+    queued --> cancelling : cancellation requested
     running --> cancelling : cancellation requested
     cancelling --> cancelled : resources released
 
@@ -123,14 +124,15 @@ stateDiagram-v2
 
 | # | Illegal | Why | Trace |
 |---|---|---|---|
-| RUN-X1 | Cancelling a run in `succeeded`, `failed` or `cancelled` | There is nothing left to cancel, and accepting the request would imply an artifact could be withdrawn | INV-RUN-07, REQ-B-10 |
+| RUN-X1 | Cancelling a run in any terminal state — `succeeded`, `failed` or `cancelled`. A terminal run is the **only** run that cannot be cancelled | There is nothing left to cancel, and accepting the request would imply an artifact could be withdrawn | INV-RUN-07, REQ-B-10 |
 | RUN-X2 | Any exit from `succeeded`, `failed` or `cancelled` | Terminal means terminal | INV-RUN-04, REQ-B-08 |
 | RUN-X3 | Artifacts visible from a run that is not `succeeded` | A partial result presented as a result is the reproducibility failure C-05 forbids | INV-RUN-05, REQ-B-08 |
 | RUN-X4 | Changing the pinned snapshot, engine version or parameters after `queued` | The four evidence elements are captured at start by the system, not chosen later | INV-RUN-01, INV-RUN-02, REQ-B-07 |
 | RUN-X5 | `running` reached more than once for the same run identifier | A rerun is a new run. Re-entering `running` would make the recorded provenance ambiguous | INV-RUN-03, REQ-B-09 |
 
-Cancellation is drawn only from `running`, which is the only cancellation transition the
-model states.
+Cancellation is available from both non-terminal states, `queued` and `running`. REQ-B-10
+does not qualify the state, and a queued run that cannot be cancelled would force an operator
+to wait for work to start before stopping it. The only bar is terminality, per RUN-X1.
 
 ### 2.3 Promotion is not a run state
 

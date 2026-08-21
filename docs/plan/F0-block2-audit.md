@@ -17,7 +17,7 @@
 
 | Check | Expected | Result |
 |---|---|---|
-| Aggregates with declared invariants | total of total | **12 of 12** — 90 invariants, every one traced to a `REQ-`, `NFR-` or `C-` identifier that already existed |
+| Aggregates with declared invariants | total of total | **12 of 12** — **41 invariants** after the invariant audit, every one traced. The audit examined 90 declared rules and reclassified 49 that failed the invariant test; all 49 stay in the file under their aggregate, with traces intact. See c.7 |
 | Aggregates appearing in diagram 9 | total of total | **12 of 12** roots, plus the 3 internal parts (DatasetVersion, ExportManifest, AuditEvent) and 1 read model, for 16 boxes |
 | Ubiquitous language terms used in at least one aggregate or contract | total of total | **50 of 50** — all 50 used in `architecture/aggregates.md` or `architecture/context-map.md`. Contract usage is `pending 2b` and adds nothing to this row |
 | Block 1 requirements covered by an aggregate or contract | total of total | **34 of 45** by an aggregate. The remaining 11 are `pending 2b`: REQ-A-04, A-08, A-09, A-11 (read-path properties of a projection) and REQ-X-01, X-02, X-05, X-06, X-07, X-08, X-09 (platform-wide properties). Neither group has an aggregate to attach to |
@@ -25,18 +25,22 @@
 | State machines with terminal states and illegal transitions declared | total of total | **2 of 2** — StagingBatch (3 terminal, 5 illegal), Run (3 terminal, 5 illegal) |
 | Contract events with a versioned schema | total of total | **pending 2b** |
 | Transcription ADRs written / planned | written of planned | **pending 2b** — 0 of 5 written, none due in 2a |
-| Open decisions closed in this block / carried | closed and carried, both named | **closed: OD-02, OD-04. Carried: OD-01 (block 3), OD-03 (block 3)** |
+| Open decisions closed in this block / carried | closed and carried, both named | **closed: OD-02. Carried: OD-01 (block 3), OD-03 (block 3), OD-04 (block 3)** |
 
 ### a.1 Aggregate roots by context
 
-| Context | Service | Roots | Invariants |
-|---|---|---|---|
-| Catalog | A | 1 — Dataset | 10 |
-| Export | A | 1 — Export | 9 |
-| Ingestion | B | 3 — StagingBatch, Snapshot, CorpusDocument | 20 |
-| Calculation | B | 2 — Run, OfficialFigure | 16 |
-| Governance | B | 5 — GovernanceRequest, AccessGrant, HidingDecision, PolicyVersion, AuditChain | 35 |
-| **Total** | — | **12** | **90** |
+| Context | Service | Roots | Invariants | Reclassified | Rules declared |
+|---|---|---|---|---|---|
+| Catalog | A | 1 — Dataset | 5 | 5 | 10 |
+| Export | A | 1 — Export | 4 | 5 | 9 |
+| Ingestion | B | 3 — StagingBatch, Snapshot, CorpusDocument | 9 | 11 | 20 |
+| Calculation | B | 2 — Run, OfficialFigure | 8 | 8 | 16 |
+| Governance | B | 5 — GovernanceRequest, AccessGrant, HidingDecision, PolicyVersion, AuditChain | 15 | 20 | 35 |
+| **Total** | — | **12** | **41** | **49** | **90** |
+
+Every one of the 12 roots keeps at least one invariant, so the row above stays 12 of 12. The
+thinnest are Snapshot, CorpusDocument and PolicyVersion at one each; the reason in each case
+is recorded next to the aggregate.
 
 ### a.2 Open decisions after 2a
 
@@ -45,7 +49,7 @@
 | OD-01 | open, carried | block 3. Not resolved here, and not resolved in passing |
 | OD-02 | **closed in 2a** | resolved in `architecture/aggregates.md` §5.0 |
 | OD-03 | **raised in 2a**, open, carried | block 3 |
-| OD-04 | **raised and closed in 2a** | resolved in `product/requirements.md` §1.1 and `architecture/context-map.md` §6 |
+| OD-04 | **raised in 2a**, open, carried | block 3. The design decision is taken and recorded in `product/requirements.md` §1.1 and `architecture/context-map.md` §6; the requirement that closes it is not written |
 
 ### a.3 Artifacts marked provisional after 2a
 
@@ -85,15 +89,28 @@ $ grep -E "^\| \*?\*?NFR-[0-9]+" docs/product/nfrs.md \
      25 [engineering]
       5 [regulatory]
                                                                      exit 0
+
+$ grep -rniE "[tool-trace pattern, see method]" docs/
+(no output)                                                          exit 1
 ```
 
-The first four return zero, as required. The fifth sums to **46**, as required:
-16 + 25 + 5 = 46. It is unchanged from block 1 because 2a adds no NFR.
+**Row 6 is the tool-trace check, and it must return zero.** It is a permanent row of the
+method from this block onwards, not a one-off. No file in this repository names an assistant
+tool, and none carries an attribution line. The repository records what was decided and why;
+who or what typed it is not part of the record and would be the only line in it that no
+reader could act on.
 
-**Why the first two patterns are not pasted verbatim.** Both search `docs/` recursively, and
-this file is inside `docs/`. Pasting either pattern literally would plant the very string its
-check searches for, and the report would fail the check it reports on. The third pattern is
-pasted literally and is safe: written out, its character classes do not satisfy themselves.
+The first four return zero, as required, and so does the sixth. The fifth sums to **46**, as
+required: 16 + 25 + 5 = 46. It is unchanged from block 1 because 2a adds no NFR.
+
+**Why three patterns are not pasted verbatim.** Rows 1, 2 and 6 search `docs/` recursively,
+and this file is inside `docs/`. Pasting any of the three literally would plant the very
+string its check searches for, and the report would fail the check it reports on. Row 6 is
+the sharpest case: its alternation is a list of tool names, and writing them here is exactly
+the trace it exists to find. The third pattern is pasted literally and is safe: written out,
+its character classes do not satisfy themselves.
+
+All six patterns as executed live in the master plan, section 14.5.
 
 ---
 
@@ -138,8 +155,9 @@ Every reference below was read at its target before being written, not inferred 
 identifier.
 
 - **All 45 requirement rows** in `product/requirements.md` §2, §3 and §4, against the 90
-  invariants that cite them. This is how the coverage figure of 34 of 45 was produced; it was
-  counted, not estimated.
+  aggregate rules that cite them. This is how the coverage figure of 34 of 45 was produced; it
+  was counted, not estimated. The figure is unaffected by the invariant audit: reclassified
+  rules stay under their aggregate and keep their traces, so no requirement lost its coverage.
 - **All 46 NFR rows** in `product/nfrs.md`, against the invariants citing NFR-06, NFR-07,
   NFR-08, NFR-09, NFR-10, NFR-11, NFR-14, NFR-15, NFR-18, NFR-23, NFR-24, NFR-25, NFR-27,
   NFR-28, NFR-29, NFR-30, NFR-31, NFR-32, NFR-33, NFR-35 and NFR-41.
@@ -155,7 +173,7 @@ identifier.
 - **The endpoint inventory** in §5.1 and §5.2, row by row, to assign all 29 to a context.
 - **`product/source-systems.md` §2.2**, to confirm that S-19, S-20 and S-22 carry the
   continuous-stream profile and that S-21 and S-23 carry the calendar-driven document burst
-  profile. The OD-04 resolution depends on this and the four-versus-five split would
+  profile. The design decision under OD-04 depends on this and the four-versus-five split would
   otherwise have been mis-stated.
 - **INT-02-D02** in `product/requirements.md` §6, for the constraint that the data model must
   not foreclose entity-scoped partitioning. This is the second reason the AuditChain is
@@ -197,10 +215,42 @@ rather than silently reconciled.
 therefore fail. Recorded here because it is the one place in diagram 8 not fully determined
 by the specification.
 
-**D-3 — Run cancellation is drawn only from `running`.** The specified machine states
-`running` to `cancelling` to `cancelled` and no other cancellation edge, so no other is drawn.
-REQ-B-10 says a run can be cancelled without qualifying the state, which leaves cancelling a
-`queued` run arguably in scope. Raised as a finding, not decided; see c.5.
+**D-3 — Run cancellation source states were widened after the first pass.** The machine as
+first specified allowed cancellation only from `running`. It now allows it from both
+non-terminal states:
+
+```
+queued  -> cancelling -> cancelled
+running -> cancelling -> cancelled
+```
+
+**Reason.** REQ-B-10 does not qualify the state a run must be in to be cancelled, and a
+queued run that cannot be cancelled is a defect: it forces an operator to wait for work to
+start before being able to stop it, which is the opposite of what cancellation is for.
+Terminal states and every other transition are unchanged. The illegal-transition list now
+bars cancellation on exactly one ground, terminality (RUN-X1), rather than on two.
+
+Recorded as a deviation because it changes a specification that had already been written and
+committed, not because the widened machine is in doubt. It closes what was c.5 finding 4 in
+the first pass; three findings remain.
+
+**D-6 — OD-04 was reopened after being recorded as closed.** The first pass marked OD-04
+closed on the strength of the design decision: Service B ingests all 23 source systems. That
+was wrong, and the correction is that OD-04 is **open and carried to block 3**.
+
+**Reason.** A traceability gap is not closed by deciding the design. It closes when the
+requirement exists, with a backward trace to an interview turn or a declared `[engineering]`
+origin, and a named verifying test. No `REQ-` identifier covers document intake, and that
+requirement is owed to block 3. Marking the decision closed would mean nobody opens it again
+there, and the gap would survive into implementation as a capability the platform has and no
+test verifies — which is the precise failure the closure rules at the top of
+`product/requirements.md` exist to prevent.
+
+The design decision is not withdrawn. It stays recorded inside the open entry, under the
+heading `Design decision already taken`, so block 3 inherits it and has only to write the
+missing requirement. Six references across four files were made consistent with the reopening.
+
+**D-7 — 49 of 90 declared invariants were reclassified.** Full account in c.7.
 
 **D-4 — Diagram 9 is drawn as two Mermaid blocks.** The audit-append fan-in is five edges from
 four contexts into one node. Drawn on the main map it obscures the twelve aggregates the map
@@ -214,8 +264,9 @@ the assignment is not mistaken for a claim that search is a bounded context.
 
 ### c.5 Findings raised, not decided
 
-Four. Each is a place where an artifact written here touches something undecided. None was
-resolved in passing.
+Three. Each is a place where an artifact written here touches something undecided. None was
+resolved in passing. A fourth, cancelling a queued run, was decided rather than carried and
+is recorded as deviation D-3.
 
 1. **REQ-B-14 across the service boundary.** An audit event must be written in the same
    transaction as the action it records. Inside Service B that is local. From Service A it
@@ -227,12 +278,11 @@ resolved in passing.
    record, which is the governance consequence OD-01 describes. It does nothing about the
    promoting user seeing a stale catalog, which is the decision itself. Stated at
    `architecture/aggregates.md` §4.2.
-3. **OD-04 leaves a residual gap.** No `REQ-` identifier covers document intake. REQ-A-08 and
-   REQ-A-10 presuppose an ingested corpus and NFR-23 sizes it, but nothing asks for the
-   intake. A requirement was **not** added, because adding one in block 2 with no elicitation
-   trace is precisely the failure the closure rules in `product/requirements.md` prevent.
-   Carried to block 3.
-4. **Cancelling a queued run.** Per D-3.
+3. **OD-04 has a design decision and no requirement, and therefore stays open.** No `REQ-`
+   identifier covers document intake. REQ-A-08 and REQ-A-10 presuppose an ingested corpus and
+   NFR-23 sizes it, but nothing asks for the intake. A requirement was **not** added, because
+   adding one in block 2 with no elicitation trace is precisely the failure the closure rules
+   in `product/requirements.md` prevent. Carried to block 3; see deviation D-6.
 
 ### c.6 What was deliberately not done
 
@@ -249,6 +299,94 @@ resolved in passing.
   in it contradicts the five contexts; none does, because it declares one view and no
   containers.
 
+### c.7 The invariant audit
+
+The first pass declared 90 rules across 12 aggregates and called all 90 invariants. Averaging
+7.5 per aggregate, that was too many for the word to still mean anything. Each was tested
+against one question: **can this ever be false in a persisted state of this aggregate, and can
+the aggregate check it itself, at every write, from data inside its own boundary?**
+
+**Result: 41 are invariants. 49 are not.** Nothing was deleted, nothing was renumbered. Each
+reclassified rule keeps its text and its traces, stays under the aggregate it was written for,
+in a subsection named for its actual class, and takes a prefix that says what it is.
+
+| From | To | Class | Count |
+|---|---|---|---|
+| `INV-` | `APP-` | application rule | 18 |
+| `INV-` | `XAG-` | cross-aggregate or cross-context rule | 22 |
+| `INV-` | `NFT-` | non-functional target | 8 |
+| `INV-` | `DSN-` | design constraint | 1 |
+| **Total reclassified** | — | — | **49** |
+| Retained as `INV-` | — | invariant | 41 |
+| **Declared rules** | — | — | **90** |
+
+**All 12 aggregates were affected.** Every one had at least one reclassified rule; the range
+runs from 3 (StagingBatch, Run, AccessGrant, HidingDecision, Snapshot) to 5 (Dataset, Export,
+CorpusDocument, OfficialFigure, GovernanceRequest, AuditChain).
+
+**The input-validation class stayed empty, and that is a finding.** Not one of the 90
+described a malformed request. Every rule was written against a `REQ-`, `NFR-` or `C-` trace,
+so the file never contained request-shape checking to begin with. The class is defined in
+`architecture/aggregates.md` §0.1 and left at zero rather than dropped, so a later reader can
+see it was tested for.
+
+**One rule fitted none of the four classes.** `DSN-AC-07`, the extension seam for external
+timestamp anchoring left behind by INT-03-D01, is satisfied or violated at design time and at
+no write. A fifth class was opened for it rather than filing it under the nearest wrong one.
+Reported rather than forced.
+
+**Verdict on the two rules flagged in review. Both confirmed.**
+
+- **INV-PV-05** — a latency budget for an authorization decision. **Confirmed: not an
+  invariant.** It is now `NFT-PV-05`. A latency target is measured, not checked at a write,
+  and the number already lives in `product/nfrs.md` as NFR-07 and NFR-08.
+- **INV-RUN-08** — state changes observable as a live stream with backpressure. **Confirmed:
+  not an invariant.** It is now `APP-RUN-08`. It is a delivery property of endpoint B-10. A
+  Run sitting in the database is neither observable nor unobservable.
+
+**Two consequential reclassifications, called out so they are not mistaken for weakening.**
+`XAG-OF-02`, that the promoter is not the run's executor, and `XAG-GR-04`, segregation of
+duties on approval, are the two controls an examiner tests first (INT-02 §20, §22). Both moved
+because evaluating them needs data outside the aggregate — the Run's executor, and entitlement
+facts. Where a rule is enforced and how much it matters are different questions. Traces,
+verifying tests and priorities are untouched, and the four-eyes rule is still enforced in
+exactly one place, which is the constraint OD-02 set.
+
+**Belongs in another file, flagged and not moved (per the audit method).** Three rules state
+retention periods that `product/nfrs.md` already carries: `NFT-CD-06` (NFR-28, NFR-29),
+`NFT-OF-07` (NFR-30) and `NFT-AC-06` (NFR-28, NFR-31). Two more, `NFT-EX-08` (NFR-15) and
+`NFT-SB-08`, `NFT-SB-09` (NFR-18, NFR-11), state resource and isolation budgets that live
+there too. They are duplication, not contradiction; each was checked against its NFR row and
+agrees with it. Whether they stay as pointers or are cut is a decision for whoever consolidates
+`nfrs.md`, and this pass did not take it.
+
+**How this defect was found.** Not by any command in the method. By applying a definition to
+90 rows one at a time.
+
+### c.8 What OD-03 reveals about block 1
+
+OD-03 is a **lifecycle-completeness defect**: the `approved` state is exposed by REQ-A-02 and
+REQ-A-03 and required by INT-01 §8, and no operation in the endpoint inventory produces it.
+
+The block 1 coverage check reported no unrepresented findings and **was correct on its own
+terms**. It measured *forward coverage*: that every requirement reaches an endpoint and a
+named test. It did not measure *lifecycle completeness*: that every state an aggregate can be
+in has an operation that puts it there. Those are different properties, and a matrix that is
+complete on the first can be silent on the second.
+
+This class of defect is not detected by any command in the method. It was found by writing the
+aggregate — the same way the tool-attribution trace was found by reading, and the same way the
+49 misclassified invariants in c.7 were found by applying a definition row by row. The
+mechanical checks confirm the shape of an artifact; they have never confirmed its substance,
+and three separate defects in this block came from the substance.
+
+Recorded so that a later reader knows the class exists, and so that **block 3 checks lifecycle
+completeness on every state machine it touches**: for each state, which named operation
+produces it.
+
+**No rework of block 1 is implied.** Its coverage check stands as written and its rows remain
+true.
+
 ---
 
 ## Part (d) — Files touched
@@ -258,7 +396,7 @@ resolved in passing.
 | File | Contents |
 |---|---|
 | `docs/architecture/context-map.md` | Five bounded contexts, what is not one and why, ten relationships, the Catalog / Ingestion ownership split, all 29 endpoints assigned, OD-04 |
-| `docs/architecture/aggregates.md` | 12 aggregate roots, 90 invariants, the OD-02 resolution, the export lifecycle in prose, the AuditChain scope argument, requirement coverage |
+| `docs/architecture/aggregates.md` | 12 aggregate roots, 90 declared rules — 41 invariants and 49 reclassified — the OD-02 resolution, the export lifecycle in prose, the AuditChain scope argument, requirement coverage |
 | `docs/product/ubiquitous-language.md` | 50 terms, one definition each, 36 citing an interview turn |
 | `docs/architecture/state-machines.md` | Diagram 8 — StagingBatch and Run, terminal states, illegal transitions, the four irreversible acts |
 | `docs/architecture/aggregate-model.md` | Diagram 9 — the aggregate map, mutability register, cross-context references by identifier, event flows |
@@ -268,7 +406,7 @@ resolved in passing.
 
 | File | Edit |
 |---|---|
-| `docs/product/requirements.md` | §1.1: OD-02 marked resolved; OD-03 added, open; OD-04 added, closed. §2: REQ-A-02 and REQ-A-03 marked provisional pending OD-03, each in its own row. Four edits, all additive. Nothing was rewritten, reordered or removed |
+| `docs/product/requirements.md` | §1.1: OD-02 marked resolved; OD-03 added, open; OD-04 added, open, carrying its design decision. §2: REQ-A-02 and REQ-A-03 marked provisional pending OD-03, each in its own row. All edits additive. Nothing was rewritten, reordered or removed |
 
 ### d.3 Explicitly not changed
 

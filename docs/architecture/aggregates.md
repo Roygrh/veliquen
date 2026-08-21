@@ -40,6 +40,34 @@ ExportManifest and AuditEvent are named in the ubiquitous language and drawn in 
 but they are not roots: none of them can be loaded, changed or transacted on independently of
 the root that contains it.
 
+### 0.1 What counts as an invariant here
+
+An aggregate invariant is a statement that **can never be false in any persisted state of that
+aggregate**, and that the aggregate checks itself, at every write, using only data inside its
+own boundary. Nothing else is an invariant, however important it is.
+
+The first pass of this file declared 90 rules and called all 90 invariants. Applying the test
+above, one by one, **41 are invariants and 49 are not**. The 49 were not deleted. Each stays
+under the aggregate it was written for, in a `Reclassified` subsection, with its text and its
+traces unchanged and a prefix naming what it actually is.
+
+| Prefix | Class | Count | Enforced by |
+|---|---|---|---|
+| `INV-` | invariant | 41 | the aggregate, at every write, from its own data |
+| `APP-` | application rule | 18 | a service or use case; may need data from outside the boundary |
+| `XAG-` | cross-aggregate or cross-context rule | 22 | a use case that must load another aggregate to evaluate it |
+| `NFT-` | non-functional target | 8 | measured, not checked. The number lives in `../product/nfrs.md` |
+| `DSN-` | design constraint | 1 | satisfied at design time, not at any write |
+| **Total** | — | **90** | — |
+
+**No row was an input validation.** That class is defined and stayed empty, and the reason is
+worth recording: every one of the 90 was written against a `REQ-`, `NFR-` or `C-` trace rather
+than against a request shape, so none of them was ever describing a malformed payload.
+
+**Reclassification is not demotion.** A rule that moves to `APP-` or `XAG-` is still binding,
+still traced and still verified by the same named test. What changes is the answer to "who
+checks this", which is a question the first pass did not ask.
+
 ---
 
 ## 1. Catalog
@@ -65,11 +93,20 @@ transition, because nobody has said.
 | INV-DS-03 | A new DatasetVersion declares its schema and is classified backward-compatible or breaking against its immediate predecessor; the classification is recorded when the version is created and is never recomputed afterwards | REQ-A-05, REQ-A-06 |
 | INV-DS-04 | A superseded DatasetVersion stays retrievable for the retention period and is never rewritten; retrieval returns the schema, lifecycle state and provenance as they stood at that version | REQ-A-19, NFR-30 |
 | INV-DS-05 | At most one DatasetVersion is the current approved version at any instant | REQ-A-02 |
-| INV-DS-06 | Production state — `loaded`, `validated`, `superseded` — is set only by an event from the Ingestion context. The aggregate has no operation that transitions it | REQ-A-03, NFR-27 |
-| INV-DS-07 | Lineage traversal is bounded to depth 5 in both directions | REQ-A-07, NFR-06 |
-| INV-DS-08 | Every read of the aggregate carries an `ETag` derived from its current state, and a version is created only against a matching precondition token | REQ-A-17, REQ-A-05 |
-| INV-DS-09 | A restricted dataset is served only after an authorization decision from Governance; when no decision can be obtained, the answer is deny | REQ-A-18, NFR-41 |
-| INV-DS-10 | A dataset covered by an active HidingDecision is absent from results, not redacted | REQ-A-10, C-01 |
+
+#### Reclassified — rules of Dataset that are not invariants of Dataset
+
+Five, moved out of the table above by the block 2 invariant audit. Text and traces are
+unchanged; only the identifier prefix changes. They are still binding rules; they are enforced
+somewhere other than inside the aggregate boundary.
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-DS-06 | XAG-DS-06 | cross-context rule — Ingestion | Production state — `loaded`, `validated`, `superseded` — is set only by an event from the Ingestion context. The aggregate has no operation that transitions it | REQ-A-03, NFR-27 |
+| INV-DS-07 | APP-DS-07 | application rule | Lineage traversal is bounded to depth 5 in both directions | REQ-A-07, NFR-06 |
+| INV-DS-08 | APP-DS-08 | application rule | Every read of the aggregate carries an `ETag` derived from its current state, and a version is created only against a matching precondition token | REQ-A-17, REQ-A-05 |
+| INV-DS-09 | XAG-DS-09 | cross-context rule — Governance | A restricted dataset is served only after an authorization decision from Governance; when no decision can be obtained, the answer is deny | REQ-A-18, NFR-41 |
+| INV-DS-10 | XAG-DS-10 | cross-context rule — Governance | A dataset covered by an active HidingDecision is absent from results, not redacted | REQ-A-10, C-01 |
 
 **Why DatasetVersion is not its own aggregate.** INV-DS-05 is a rule about the *set* of
 versions, not about any one of them. Enforcing "at most one approved" across sibling
@@ -94,15 +131,20 @@ The full statement is `context-map.md` §4.
 
 | # | Invariant | Traces to |
 |---|---|---|
-| INV-EX-01 | An export is created at most once per requesting subject and `Idempotency-Key`; a repeated request returns the existing export rather than creating a second one | REQ-A-12 |
 | INV-EX-02 | Exactly one ExportManifest is written, at creation, and never afterwards. There is no operation that amends a manifest | REQ-A-12, NFR-33, C-04 |
 | INV-EX-03 | The manifest carries the file inventory, a hash per file, the run identifier, the data snapshot identifier, the engine version, the approver and the timestamp. None of the seven may be absent | REQ-A-12, C-04 |
 | INV-EX-04 | The manifest outlives the payload. Payload expiry never removes, truncates or alters it | NFR-32, NFR-33, C-04 |
-| INV-EX-05 | Regeneration replays the pinned snapshot and engine version recorded in the manifest. Re-deriving against current data is prohibited | REQ-A-14, C-05 |
-| INV-EX-06 | A regenerated payload is served only after its hash matches the manifest. A mismatch refuses service and raises an incident; it is never served with a warning | REQ-A-14, C-05 |
 | INV-EX-07 | An export is in exactly one of `pending`, `available`, `expired`, `regenerating`, `failed` | REQ-A-15 |
-| INV-EX-08 | Payload bytes are never held in full in process memory, on production or on download | REQ-A-13, NFR-15 |
-| INV-EX-09 | An export is produced and served only after an authorization decision from Governance; when no decision can be obtained, the answer is deny | REQ-A-18, NFR-41 |
+
+#### Reclassified — rules of Export that are not invariants of Export
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-EX-01 | APP-EX-01 | application rule | An export is created at most once per requesting subject and `Idempotency-Key`; a repeated request returns the existing export rather than creating a second one | REQ-A-12 |
+| INV-EX-05 | XAG-EX-05 | cross-context rule — Ingestion, Calculation | Regeneration replays the pinned snapshot and engine version recorded in the manifest. Re-deriving against current data is prohibited | REQ-A-14, C-05 |
+| INV-EX-06 | APP-EX-06 | application rule | A regenerated payload is served only after its hash matches the manifest. A mismatch refuses service and raises an incident; it is never served with a warning | REQ-A-14, C-05 |
+| INV-EX-08 | NFT-EX-08 | non-functional target | Payload bytes are never held in full in process memory, on production or on download | REQ-A-13, NFR-15 |
+| INV-EX-09 | XAG-EX-09 | cross-context rule — Governance | An export is produced and served only after an authorization decision from Governance; when no decision can be obtained, the answer is deny | REQ-A-18, NFR-41 |
 
 ### 2.2 Export lifecycle, in prose
 
@@ -145,9 +187,18 @@ the manifest. Everything after it is recoverable, which is precisely the trade C
 | INV-SB-05 | Abort releases staged data with no partial visibility | REQ-B-04 |
 | INV-SB-06 | A batch in a terminal state never transitions again. Commit is irreversible | REQ-B-03, REQ-B-04 |
 | INV-SB-07 | A validation failure is recorded per rule, with affected row counts and sample keys, never as a stack trace | REQ-B-05 |
-| INV-SB-08 | Process memory during staging is independent of batch size, and backpressure is applied to the writer | REQ-B-02, NFR-18 |
-| INV-SB-09 | A batch is isolated from concurrent batches of other source systems; a slow batch does not delay them | REQ-B-06, NFR-11 |
-| INV-SB-10 | A batch that has not committed when its close window elapses ends `aborted` with reason `window-expired`. There is no separate expired state | REQ-B-04, NFR-09, NFR-10 |
+
+#### Reclassified — rules of StagingBatch that are not invariants of StagingBatch
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-SB-08 | NFT-SB-08 | non-functional target | Process memory during staging is independent of batch size, and backpressure is applied to the writer | REQ-B-02, NFR-18 |
+| INV-SB-09 | NFT-SB-09 | non-functional target | A batch is isolated from concurrent batches of other source systems; a slow batch does not delay them | REQ-B-06, NFR-11 |
+| INV-SB-10 | APP-SB-10 | application rule | A batch that has not committed when its close window elapses ends `aborted` with reason `window-expired`. There is no separate expired state | REQ-B-04, NFR-09, NFR-10 |
+
+APP-SB-10 is time-triggered: the aggregate cannot transition itself when a clock elapses. A
+scheduled sweep performs the abort, which is why this is an application rule and not an
+invariant. Diagram 8 §1.3 draws the transition; nothing there changes.
 
 ### 3.2 Snapshot — root, immutable
 
@@ -161,14 +212,25 @@ the manifest. Everything after it is recoverable, which is precisely the trade C
 | # | Invariant | Traces to |
 |---|---|---|
 | INV-SN-01 | A snapshot identifier resolves to exactly one immutable set of committed data. It never resolves to a range, a description or a date | REQ-B-09, REQ-A-19 |
-| INV-SN-02 | A snapshot is composed only of committed batches. Staged or aborted data never enters one | REQ-B-03, REQ-B-09 |
-| INV-SN-03 | A snapshot is never modified after creation and is never deleted while any Run, OfficialFigure or ExportManifest cites it | REQ-B-09, NFR-30, C-05 |
-| INV-SN-04 | A snapshot cited by a figure formally reported to a supervisor is retained indefinitely | NFR-30 |
+
+#### Reclassified — rules of Snapshot that are not invariants of Snapshot
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-SN-02 | XAG-SN-02 | cross-aggregate rule — StagingBatch | A snapshot is composed only of committed batches. Staged or aborted data never enters one | REQ-B-03, REQ-B-09 |
+| INV-SN-03 | XAG-SN-03 | cross-aggregate rule — Run, OfficialFigure, ExportManifest | A snapshot is never modified after creation and is never deleted while any Run, OfficialFigure or ExportManifest cites it | REQ-B-09, NFR-30, C-05 |
+| INV-SN-04 | XAG-SN-04 | cross-aggregate rule — OfficialFigure | A snapshot cited by a figure formally reported to a supervisor is retained indefinitely | NFR-30 |
+
+Snapshot keeps one invariant, and that is the correct number for it. An immutable aggregate
+with a single identity claim has almost nothing to protect at write time; the three rules
+above all ask a question about something outside its boundary. Immutability itself is not
+lost: INV-SN-01 carries it.
 
 ### 3.3 CorpusDocument — root
 
 The write side of the document corpus. This aggregate exists in the Ingestion context of
-Service B by the resolution of OD-04; see `context-map.md` §6.
+Service B by the design decision taken under OD-04, which remains open; see
+`context-map.md` §6.
 
 | Field | Value |
 |---|---|
@@ -180,16 +242,21 @@ Service B by the resolution of OD-04; see `context-map.md` §6.
 | # | Invariant | Traces to |
 |---|---|---|
 | INV-CD-01 | Every document carries exactly one sensitivity classification from the four in REQ-X-03 | REQ-X-03, C-01 |
-| INV-CD-02 | Consumption is idempotent: the same source delivery consumed twice yields one document at one version, not two documents | NFR-27 |
-| INV-CD-03 | A document under an active HidingDecision is absent from search results, not redacted, and its metadata does not leak through facet counts | REQ-A-10, REQ-A-11, C-01 |
-| INV-CD-04 | Full hiding carries a recorded reason and is never a property the document sets for itself; it arrives from an approved GovernanceRequest | REQ-B-17, REQ-X-03, C-01 |
-| INV-CD-05 | Indexing is incremental. A document is never made searchable by a full rebuild that must complete first | REQ-A-08, NFR-14 |
-| INV-CD-06 | Model documentation retained 10 years; other corpus material retained 7 years | NFR-28, NFR-29 |
+
+#### Reclassified — rules of CorpusDocument that are not invariants of CorpusDocument
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-CD-02 | APP-CD-02 | application rule | Consumption is idempotent: the same source delivery consumed twice yields one document at one version, not two documents | NFR-27 |
+| INV-CD-03 | XAG-CD-03 | cross-context rule — Governance, Catalog read model | A document under an active HidingDecision is absent from search results, not redacted, and its metadata does not leak through facet counts | REQ-A-10, REQ-A-11, C-01 |
+| INV-CD-04 | XAG-CD-04 | cross-context rule — Governance | Full hiding carries a recorded reason and is never a property the document sets for itself; it arrives from an approved GovernanceRequest | REQ-B-17, REQ-X-03, C-01 |
+| INV-CD-05 | APP-CD-05 | application rule | Indexing is incremental. A document is never made searchable by a full rebuild that must complete first | REQ-A-08, NFR-14 |
+| INV-CD-06 | NFT-CD-06 | non-functional target | Model documentation retained 10 years; other corpus material retained 7 years | NFR-28, NFR-29 |
 
 **No REQ- identifier covers document intake.** REQ-A-08 and REQ-A-10 require search over the
 corpus and therefore presuppose the corpus is ingested; NFR-23 sizes it at ~480k documents.
-The aggregate is traced to those, and the missing intake requirement is recorded as the
-residual gap of OD-04 and carried to block 3.
+The aggregate is traced to those, and the missing intake requirement is why OD-04 stays open
+and is carried to block 3.
 
 ---
 
@@ -208,13 +275,24 @@ residual gap of OD-04 and carried to block 3.
 |---|---|---|
 | INV-RUN-01 | A run is started against exactly one pinned snapshot identifier, fixed at start and never changed | REQ-B-07, C-05 |
 | INV-RUN-02 | Engine version, run parameters and environment are recorded by the system at start. The operator does not choose what is captured | REQ-B-07 |
-| INV-RUN-03 | A run is created at most once per requesting subject and `Idempotency-Key` | REQ-B-07 |
 | INV-RUN-04 | State transitions are explicit and enforced; an illegal transition is rejected, not coerced into the nearest legal one | REQ-B-08 |
 | INV-RUN-05 | Result artifacts are visible only from a run in state `succeeded` | REQ-B-08, REQ-B-10 |
-| INV-RUN-06 | Replaying a run from its recorded snapshot, engine version and parameters yields a byte-identical result artifact | REQ-B-09, C-05 |
-| INV-RUN-07 | Cancellation releases resources and leaves no partial results visible. A terminal run cannot be cancelled | REQ-B-10, REQ-B-08 |
-| INV-RUN-08 | State changes are observable as a live stream with backpressure applied to the consumer | REQ-B-12 |
+| INV-RUN-07 | Cancellation releases resources and leaves no partial results visible. It is available from either non-terminal state, `queued` or `running`. A terminal run is the only run that cannot be cancelled | REQ-B-10, REQ-B-08 |
 | INV-RUN-09 | The artifacts of a succeeded run are irreversible: they are never edited, and a correction is a new run | REQ-B-09 |
+
+#### Reclassified — rules of Run that are not invariants of Run
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-RUN-03 | APP-RUN-03 | application rule | A run is created at most once per requesting subject and `Idempotency-Key` | REQ-B-07 |
+| INV-RUN-06 | APP-RUN-06 | application rule | Replaying a run from its recorded snapshot, engine version and parameters yields a byte-identical result artifact | REQ-B-09, C-05 |
+| INV-RUN-08 | APP-RUN-08 | application rule | State changes are observable as a live stream with backpressure applied to the consumer | REQ-B-12 |
+
+APP-RUN-08 is a delivery property of endpoint B-10, not a property of a persisted Run. A run
+sitting in the database is neither observable nor unobservable; the stream is something the
+endpoint does. APP-RUN-06 is a property of the replay pipeline as a whole — engine, snapshot
+store and run record together — and no single Run can evaluate it. APP-RUN-03 is uniqueness
+across runs, which one run instance cannot see.
 
 **Promotion is not a run state.** A promoted run stays `succeeded`. Promotion creates an
 OfficialFigure. This is why diagram 8 has no `promoted` node.
@@ -230,13 +308,30 @@ OfficialFigure. This is why diagram 8 has no `promoted` node.
 
 | # | Invariant | Traces to |
 |---|---|---|
-| INV-OF-01 | An OfficialFigure is created only from a run in state `succeeded` | REQ-B-11, REQ-B-08 |
-| INV-OF-02 | The promoting subject is not the run's executor. The system enforces this; the org chart does not | REQ-B-11 |
 | INV-OF-03 | Approver, basis and timestamp are recorded at creation and are mandatory | REQ-B-11 |
 | INV-OF-04 | The figure is immutable once created. A correction is a new figure against a new run, never an edit | REQ-B-11, NFR-30 |
-| INV-OF-05 | At most one OfficialFigure exists per run. A second promotion of the same run is rejected rather than producing a second approval record | REQ-B-11 |
-| INV-OF-06 | Creation emits an audit event and publishes an event to Service A. Visibility in Service A's read models is governed by NFR-25 and is provisional pending OD-01 | REQ-B-14, REQ-A-16, NFR-25, NFR-27 |
-| INV-OF-07 | The lineage of a figure formally reported to a supervisor is retained indefinitely | NFR-30 |
+
+#### Reclassified — rules of OfficialFigure that are not invariants of OfficialFigure
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-OF-01 | XAG-OF-01 | cross-aggregate rule — Run | An OfficialFigure is created only from a run in state `succeeded` | REQ-B-11, REQ-B-08 |
+| INV-OF-02 | XAG-OF-02 | cross-aggregate rule — Run | The promoting subject is not the run's executor. The system enforces this; the org chart does not | REQ-B-11 |
+| INV-OF-05 | APP-OF-05 | application rule | At most one OfficialFigure exists per run. A second promotion of the same run is rejected rather than producing a second approval record | REQ-B-11 |
+| INV-OF-06 | XAG-OF-06 | cross-context rule — Governance, Service A | Creation emits an audit event and publishes an event to Service A. Visibility in Service A's read models is governed by NFR-25 and is provisional pending OD-01 | REQ-B-14, REQ-A-16, NFR-25, NFR-27 |
+| INV-OF-07 | NFT-OF-07 | non-functional target | The lineage of a figure formally reported to a supervisor is retained indefinitely | NFR-30 |
+
+**Reclassification is not demotion, and XAG-OF-02 is the case that proves it.** The rule that
+the promoter is not the executor is the control INT-02 §22 calls non-negotiable and the one an
+examiner tests first. It is reclassified because evaluating it requires the Run's executor
+identity, which lives in another aggregate — so it is enforced by the promotion use case, not
+by OfficialFigure checking its own fields. Where a rule is enforced and how much it matters
+are different questions. Its trace, its verifying test (`PromotionSegregationOfDutiesSpec`)
+and its priority are untouched.
+
+**APP-OF-05 still does not resolve OD-01.** It guarantees a repeated promotion is rejected
+rather than producing a second approval record. It says nothing about the promoting user
+seeing a stale catalog, which is the decision OD-01 holds open.
 
 **INV-OF-05 bounds OD-01; it does not close it.** OD-01's failure mode is that the promoting
 user reads a stale catalog, assumes failure and repeats the promotion. INV-OF-05 guarantees
@@ -292,13 +387,26 @@ place.
 | INV-GR-01 | A request declares exactly one type: `grant-access` or `hide-asset`. The type is fixed at creation | REQ-B-16, REQ-B-17 |
 | INV-GR-02 | A reason is mandatory, both on the request and on the approval | REQ-B-16, REQ-B-17, C-01 |
 | INV-GR-03 | The approver is not the requester | REQ-B-16 |
-| INV-GR-04 | The approver is not a subject who could have granted the access to themselves. Segregation of duties is enforced by the system, not by org structure | REQ-B-16, REQ-B-13 |
-| INV-GR-05 | For type `hide-asset`, the approver is a senior approver and is not the asset owner | REQ-B-17, C-01 |
 | INV-GR-06 | Exactly one approval, and it is irreversible. A second approval is rejected; a reversal is a new request | REQ-B-16, REQ-B-17 |
-| INV-GR-07 | Approval emits an audit event in the same transaction as the approval itself | REQ-B-14 |
-| INV-GR-08 | An approved request produces exactly one outcome aggregate, of the type the request declares. An approval that produces none, or two, is a failed approval | REQ-B-16, REQ-B-17 |
 | INV-GR-09 | Every request is evaluated against exactly one PolicyVersion, cited by identifier on the approval record | REQ-B-13 |
-| INV-GR-10 | Every request, approved or not, is listable for compliance review | REQ-X-04 |
+
+#### Reclassified — rules of GovernanceRequest that are not invariants of GovernanceRequest
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-GR-04 | XAG-GR-04 | cross-context rule — PolicyVersion, entitlements | The approver is not a subject who could have granted the access to themselves. Segregation of duties is enforced by the system, not by org structure | REQ-B-16, REQ-B-13 |
+| INV-GR-05 | XAG-GR-05 | cross-context rule — Catalog, Ingestion, entitlements | For type `hide-asset`, the approver is a senior approver and is not the asset owner | REQ-B-17, C-01 |
+| INV-GR-07 | XAG-GR-07 | cross-aggregate rule — AuditChain | Approval emits an audit event in the same transaction as the approval itself | REQ-B-14 |
+| INV-GR-08 | XAG-GR-08 | cross-aggregate rule — AccessGrant, HidingDecision | An approved request produces exactly one outcome aggregate, of the type the request declares. An approval that produces none, or two, is a failed approval | REQ-B-16, REQ-B-17 |
+| INV-GR-10 | APP-GR-10 | application rule | Every request, approved or not, is listable for compliance review | REQ-X-04 |
+
+**The four-eyes rule survives this intact, and is still enforced in exactly one place.**
+INV-GR-03 — the approver is not the requester — stays an invariant, because both identities
+sit inside this aggregate and it can check them itself. XAG-GR-04 and XAG-GR-05 are the two
+halves that need outside data: entitlement facts for segregation of duties, and the asset's
+owner for the hiding case. Both are still evaluated by the approval use case of this
+aggregate and nowhere else, which is the binding constraint OD-02 set. Splitting them by
+enforcement point does not split them by location.
 
 The turn behind INV-GR-03 and INV-GR-04 is INT-02 §20; the turn behind INV-GR-05 is
 INT-01 §24, taken over the document-owner reading of INT-02 §10 by conflict resolution C-01.
@@ -307,33 +415,60 @@ INT-01 §24, taken over the document-owner reading of INT-02 §10 by conflict re
 
 | # | Invariant | Traces to |
 |---|---|---|
-| INV-AG-01 | An AccessGrant exists only as the outcome of an approved GovernanceRequest of type `grant-access`. It cannot be created directly | REQ-B-16 |
 | INV-AG-02 | A grant carries an expiry. The default is 30 days | REQ-B-16, NFR-35 |
-| INV-AG-03 | A grant expires automatically at its expiry, with no human action and no reminder | REQ-B-16, NFR-35 |
 | INV-AG-04 | Extension is a new GovernanceRequest. A grant is never extended in place | REQ-B-16, NFR-35 |
 | INV-AG-05 | The aggregate contains no approval logic and cannot evaluate an approver. It holds the identifier of the request that produced it | REQ-B-16 |
-| INV-AG-06 | Expiry emits an audit event | REQ-B-14 |
+
+#### Reclassified — rules of AccessGrant that are not invariants of AccessGrant
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-AG-01 | XAG-AG-01 | cross-aggregate rule — GovernanceRequest | An AccessGrant exists only as the outcome of an approved GovernanceRequest of type `grant-access`. It cannot be created directly | REQ-B-16 |
+| INV-AG-03 | APP-AG-03 | application rule | A grant expires automatically at its expiry, with no human action and no reminder | REQ-B-16, NFR-35 |
+| INV-AG-06 | XAG-AG-06 | cross-aggregate rule — AuditChain | Expiry emits an audit event | REQ-B-14 |
+
+APP-AG-03 is time-triggered, on the same reasoning as APP-SB-10: a clock elapsing is not a
+write, and the aggregate cannot transition itself. What stays an invariant is INV-AG-02, that
+the expiry exists at all — which is the part a grant can guarantee about itself, and the part
+that makes the sweep possible.
 
 ### 5.3 HidingDecision — root, outcome
 
 | # | Invariant | Traces to |
 |---|---|---|
-| INV-HD-01 | A HidingDecision exists only as the outcome of an approved GovernanceRequest of type `hide-asset`. It cannot be created directly | REQ-B-17 |
 | INV-HD-02 | A decision has no expiry. It ends by revocation, which is itself a new approved GovernanceRequest, or it does not end | REQ-B-17, C-01 |
 | INV-HD-03 | A decision is scoped to exactly one governed asset — one Dataset or one CorpusDocument | REQ-B-17, REQ-X-03 |
-| INV-HD-04 | Every active decision appears on the hiding-exception register showing asset, reason, approver and date | REQ-X-04, C-01 |
-| INV-HD-05 | A hidden asset is absent from search results and from facet counts, not redacted | REQ-A-10, REQ-A-11, C-01 |
 | INV-HD-06 | The aggregate contains no approval logic and cannot evaluate an approver. It holds the identifier of the request that produced it | REQ-B-17 |
+
+#### Reclassified — rules of HidingDecision that are not invariants of HidingDecision
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-HD-01 | XAG-HD-01 | cross-aggregate rule — GovernanceRequest | A HidingDecision exists only as the outcome of an approved GovernanceRequest of type `hide-asset`. It cannot be created directly | REQ-B-17 |
+| INV-HD-04 | APP-HD-04 | application rule | Every active decision appears on the hiding-exception register showing asset, reason, approver and date | REQ-X-04, C-01 |
+| INV-HD-05 | XAG-HD-05 | cross-context rule — Catalog read model | A hidden asset is absent from search results and from facet counts, not redacted | REQ-A-10, REQ-A-11, C-01 |
 
 ### 5.4 PolicyVersion — root, immutable per version
 
 | # | Invariant | Traces to |
 |---|---|---|
-| INV-PV-01 | Every authorization decision cites exactly one policy version identifier | REQ-B-13 |
 | INV-PV-02 | A published policy version is never edited. A change is a new version, and the old one stays resolvable for as long as any audit event cites it | REQ-B-13, REQ-B-15, NFR-28 |
-| INV-PV-03 | A decision combines role rules and attribute rules against the cited version | REQ-B-13 |
-| INV-PV-04 | When no decision can be produced, the answer is deny, logged as a denial with a reason. The property is fail-closed, and there is no permissive fallback anywhere in the model | REQ-A-18, NFR-41 |
-| INV-PV-05 | A decision is answered within the cached and cold latency budgets, because it sits on the critical path of every governed read | NFR-07, NFR-08 |
+
+#### Reclassified — rules of PolicyVersion that are not invariants of PolicyVersion
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-PV-01 | APP-PV-01 | application rule | Every authorization decision cites exactly one policy version identifier | REQ-B-13 |
+| INV-PV-03 | APP-PV-03 | application rule | A decision combines role rules and attribute rules against the cited version | REQ-B-13 |
+| INV-PV-04 | APP-PV-04 | application rule | When no decision can be produced, the answer is deny, logged as a denial with a reason. The property is fail-closed, and there is no permissive fallback anywhere in the model | REQ-A-18, NFR-41 |
+| INV-PV-05 | NFT-PV-05 | non-functional target | A decision is answered within the cached and cold latency budgets, because it sits on the critical path of every governed read | NFR-07, NFR-08 |
+
+**PolicyVersion keeps one invariant, and the reason is worth stating.** Four of its five rows
+described the *decision* rather than the *version*. A decision is not persisted state of this
+aggregate; it is an answer the decision service computes from a version. Only immutability of
+a published version is a property of the version itself. NFT-PV-05 in particular is a latency
+budget: it belongs to `../product/nfrs.md`, where NFR-07 and NFR-08 already state it, and it
+never belonged in an invariant table.
 
 ### 5.5 AuditChain — root, append-only
 
@@ -347,13 +482,30 @@ INT-01 §24, taken over the document-owner reading of INT-02 §10 by conflict re
 | # | Invariant | Traces to |
 |---|---|---|
 | INV-AC-01 | A chain is scoped by legal entity and period. There is no global chain | NFR-24, REQ-B-15 |
-| INV-AC-02 | Every access to regulated information appends exactly one AuditEvent, unsampled, in the same transaction as the action it records | REQ-B-14, C-03 |
 | INV-AC-03 | Each AuditEvent carries the hash of its predecessor within its own chain. Append is the only operation the aggregate offers | REQ-B-15 |
 | INV-AC-04 | An AuditEvent is never updated and never deleted. Append is irreversible | REQ-B-15, C-03 |
-| INV-AC-05 | The chain is verifiable over a range and exportable for offline verification by a party who does not operate the platform | REQ-B-15 |
-| INV-AC-06 | Events are retained 7 years, unsampled. Events older than 90 days may leave the hot query path, and integrity verification still holds over them | NFR-28, NFR-31, C-03 |
-| INV-AC-07 | The chain design leaves an extension seam for external timestamp anchoring, which is deferred | REQ-B-15 |
-| INV-AC-08 | Chain capacity is sized for ~14M events per year and ~100M rows at 7-year retention | NFR-24 |
+
+#### Reclassified — rules of AuditChain that are not invariants of AuditChain
+
+| Old | New | Class | Rule | Traces to |
+|---|---|---|---|---|
+| INV-AC-02 | XAG-AC-02 | cross-context rule — every context | Every access to regulated information appends exactly one AuditEvent, unsampled, in the same transaction as the action it records | REQ-B-14, C-03 |
+| INV-AC-05 | APP-AC-05 | application rule | The chain is verifiable over a range and exportable for offline verification by a party who does not operate the platform | REQ-B-15 |
+| INV-AC-06 | NFT-AC-06 | non-functional target | Events are retained 7 years, unsampled. Events older than 90 days may leave the hot query path, and integrity verification still holds over them | NFR-28, NFR-31, C-03 |
+| INV-AC-07 | DSN-AC-07 | design constraint | The chain design leaves an extension seam for external timestamp anchoring, which is deferred | REQ-B-15 |
+| INV-AC-08 | NFT-AC-08 | non-functional target | Chain capacity is sized for ~14M events per year and ~100M rows at 7-year retention | NFR-24 |
+
+**DSN-AC-07 fits none of the four classes, and that is reported rather than forced.** It is
+not an invariant, not an input validation, not a cross-aggregate rule and not a
+non-functional target. It is a constraint on the shape of the design, left behind by the
+deferral INT-03-D01, and it is satisfied or violated at design time rather than at any write.
+A fifth class was opened for it rather than filing it under the nearest wrong one.
+
+**What the chain still guarantees about itself.** INV-AC-01, INV-AC-03 and INV-AC-04 — its
+scope, its hash linkage and the irreversibility of an append — are all checkable inside the
+boundary and are what make the chain evidence. XAG-AC-02 is the platform-wide obligation to
+append, which no chain can enforce on its callers; it is the same obligation
+`context-map.md` §3.1 records as owed to the contract in sub-step 2b.
 
 **Why the chain is scoped by legal entity and period, not global.** A single global chain
 serialises every write on the platform, because each append must hash the immediately
@@ -376,7 +528,7 @@ describes an examiner asking for.
 
 ## 6. Coverage of block 1 requirements
 
-| Scope | Covered by an aggregate invariant | Not covered here |
+| Scope | Covered by an aggregate | Not covered here |
 |---|---|---|
 | Service A — 19 requirements | 15 | REQ-A-04, REQ-A-08, REQ-A-09, REQ-A-11 |
 | Service B — 17 requirements | 17 | — |

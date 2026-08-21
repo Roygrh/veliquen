@@ -181,10 +181,11 @@ itself for dataset metadata and Ingestion for corpus documents, per R-2.
 
 ## 6. Document ingestion — where the corpus enters the platform
 
-This section records the resolution of **OD-04**, raised and closed in this sub-step. The
-full entry is in `../product/requirements.md` §1.1.
+This section records the design decision taken under **OD-04**, which was raised in this
+sub-step and **remains open**, carried to block 3. The full entry is in
+`../product/requirements.md` §1.1.
 
-**Resolution.** Service B ingests all 23 source systems of `../product/source-systems.md`,
+**Design decision already taken.** Service B ingests all 23 source systems of `../product/source-systems.md`,
 including S-19 to S-23, the document sources. The CorpusDocument aggregate lives in the
 Ingestion context of Service B. Service A holds no write side for the corpus at all.
 
@@ -203,9 +204,11 @@ CorpusDocument.
 queue or an API adapter, not through one of the 29 HTTP endpoints in
 `../product/requirements.md` §5. No endpoint is missing.
 
-**Residual gap, recorded and carried to block 3.** No `REQ-` identifier covers document
-intake. REQ-A-08 and REQ-A-10 require search over the corpus and therefore presuppose it;
-NFR-23 sizes it; no requirement asks for it. The requirement is missing, not the design.
+**Why OD-04 stays open.** No `REQ-` identifier covers document intake. REQ-A-08 and REQ-A-10
+require search over the corpus and therefore presuppose it; NFR-23 sizes it; no requirement
+asks for it. The requirement is missing, not the design — and a traceability gap closes when
+the requirement exists, not when the design is decided. OD-04 closes in block 3, on a `REQ-`
+identifier with a backward trace and a named verifying test.
 
 ---
 
@@ -217,4 +220,5 @@ NFR-23 sizes it; no requirement asks for it. The requirement is missing, not the
 | Diagram 3, the container view in `structurizr/workspace.dsl` | Sub-step 2b |
 | Read-model freshness on promotion (OD-01) | Block 3 |
 | Which operation approves a dataset version (OD-03) | Block 3 |
+| The requirement covering document intake, which is what closes OD-04 | Block 3 |
 | The transactional mechanism behind R-9 | Sub-step 2b, per §3.1 |

@@ -43,7 +43,7 @@
 | **Abort** | Ending a batch by releasing its staged data with no partial visibility. Also the terminal state of a batch that missed its close window | INT-04 §8 | INV-SB-05, INV-SB-10 |
 | **Validation finding** | A rule failure reported with the rule, the affected row count and sample keys. Never a stack trace. A finding is not necessarily fatal | INT-04 §8 | INV-SB-07 |
 | **Snapshot** | An identifier that resolves to exactly one immutable set of committed data. Not a range, not a description, not a date | INT-03 §24 | Snapshot aggregate |
-| **CorpusDocument** | One document from the document corpus, written in Service B's Ingestion context and projected into Service A's search index | — engineering term, introduced by OD-04 | CorpusDocument aggregate |
+| **CorpusDocument** | One document from the document corpus, written in Service B's Ingestion context and projected into Service A's search index | — engineering term, introduced by the design decision under OD-04 | CorpusDocument aggregate |
 
 ---
 

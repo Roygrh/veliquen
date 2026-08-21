@@ -131,7 +131,7 @@ in `../architecture/aggregates.md` §1.1.
 
 #### OD-04 — which service ingests the document corpus
 
-**Raised in Phase 0 block 2. CLOSED in Phase 0 block 2.**
+**Raised in Phase 0 block 2. OPEN, carried to Phase 0 block 3.**
 
 **The question.** Which service ingests the document corpus, S-19 to S-23 of
 `source-systems.md`?
@@ -140,7 +140,7 @@ in `../architecture/aggregates.md` §1.1.
 and no requirement says where the documents come from. Both readings were available: Service A
 ingesting what it serves, or Service B ingesting everything and publishing to Service A.
 
-**Resolution.** Service B ingests all 23 source systems, documents included. The
+**Design decision already taken.** Service B ingests all 23 source systems, documents included. The
 `CorpusDocument` aggregate lives in the Ingestion context of Service B. Documents follow the
 continuous-stream profile of `source-systems.md` §2.2 — no staging batch, idempotent
 consumption, incremental indexing. Service B publishes events; Service A projects them into
@@ -154,11 +154,23 @@ REQ-B-17) across both services for no gain.
 adapter, not through one of the 29 HTTP endpoints in §5. No endpoint is missing and the
 inventory in §5 is unaffected.
 
-**Residual gap, carried to Phase 0 block 3.** No `REQ-` identifier covers document intake.
+**Why this decision does not close OD-04.** A traceability gap is not closed by deciding the
+design. It closes when the requirement exists. No `REQ-` identifier covers document intake:
 REQ-A-08 and REQ-A-10 presuppose an ingested corpus and NFR-23 sizes it, but no requirement
-asks for the intake itself. The requirement is missing, not the design. Recorded here rather
-than added, because adding a requirement in block 2 without an elicitation trace is the
-failure the closure rules at the top of this file exist to prevent.
+asks for the intake itself. The requirement is missing, not the design. It was not added in
+block 2, because adding a requirement with no elicitation trace is the failure the closure
+rules at the top of this file exist to prevent.
+
+Marking this decision closed would mean nobody opens it again in block 3, and the gap would
+survive into implementation as a capability the platform has and no test verifies.
+
+**What closes OD-04.** A `REQ-` identifier covering document intake, carrying a backward trace
+to a numbered interview turn — or an `[engineering]` origin label with its reasoning stated,
+per the origin exception at the top of this file — and a named verifying test, entered in §3
+as a Service B requirement. The design decision above stands and is not re-litigated; block 3
+inherits it and has only to write the missing requirement.
+
+**Owed to.** Phase 0 block 3.
 
 ---
 
