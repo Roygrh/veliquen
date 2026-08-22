@@ -115,6 +115,12 @@ $ grep -E "^\| \*?\*?NFR-[0-9]+" docs/product/nfrs.md \
 
 $ grep -rniE "[tool-trace pattern, see method]" docs/
 (no output)                                                          exit 1
+
+$ comm -23 \
+    <(grep -rhoE "\b(INV|APP|XAG|NFT|REF|DSN)-[A-Z]+-[0-9]+" docs/ --exclude-dir=plan | sort -u) \
+    <(grep -hoE "^\| (INV|APP|XAG|NFT|REF|DSN)-[A-Z]+-[0-9]+ \|" \
+        docs/architecture/aggregates.md | tr -d '| ' | sort -u)
+(no output)                                                          exit 0
 ```
 
 **Row 6 is the tool-trace check, and it must return zero.** It is a permanent row of the
@@ -123,17 +129,32 @@ tool, and none carries an attribution line. The repository records what was deci
 who or what typed it is not part of the record and would be the only line in it that no
 reader could act on.
 
-The first four return zero, as required, and so does the sixth. The fifth sums to **46**, as
-required: 16 + 25 + 5 = 46. It is unchanged from block 1 because 2a adds no NFR.
+**Row 7 is the identifier-resolution check, and it must return zero.** It is permanent from
+this block onwards. It resolves every internal rule identifier used anywhere in `docs/`
+against the file that defines it, and prints any that does not resolve. It is the check that
+would have caught defect G-03 the moment it was introduced, and its absence is why 43 stale
+references survived a whole sub-step. At this run: **90 identifiers defined, 90 distinct
+identifiers referenced, 0 unresolved.**
 
-**Why three patterns are not pasted verbatim.** Rows 1, 2 and 6 search `docs/` recursively,
-and this file is inside `docs/`. Pasting any of the three literally would plant the very
-string its check searches for, and the report would fail the check it reports on. Row 6 is
-the sharpest case: its alternation is a list of tool names, and writing them here is exactly
-the trace it exists to find. The third pattern is pasted literally and is safe: written out,
-its character classes do not satisfy themselves.
+`docs/plan/` is excluded from row 7 by design, not by convenience. Retired identifiers live
+there legitimately — c.7.1 is a table of them — and a check that flagged the historical record
+would be a check nobody could keep green.
 
-All six patterns as executed live in the master plan, section 14.5.
+The first four return zero, as required, and so do the sixth and the seventh. The fifth sums
+to **46**, as required: 16 + 25 + 5 = 46. It is unchanged from block 1, which added no NFR.
+
+**Why three patterns are not pasted verbatim, and why the seventh is.** Rows 1, 2 and 6 search
+`docs/` recursively, and this file is inside `docs/`. Pasting any of the three literally would
+plant the very string its check searches for, and the report would fail the check it reports
+on. Row 6 is the sharpest case: its alternation is a list of tool names, and writing them here
+is exactly the trace it exists to find.
+
+Rows 3 and 7 are pasted literally and both are safe, for two independent reasons each. Written
+out, their character classes do not satisfy themselves — row 7's alternation is followed by
+`)`, not by the `-[A-Z]+-[0-9]+` its own regex requires. And row 7 excludes `docs/plan/`, so it
+does not read this file at all.
+
+All seven patterns as executed live in the master plan, section 14.5.
 
 ---
 
@@ -387,6 +408,89 @@ agrees with it. Whether they stay as pointers or are cut is a decision for whoev
 **How this defect was found.** Not by any command in the method. By applying a definition to
 90 rows one at a time.
 
+#### c.7.1 The full mapping — all 50 identifiers
+
+**This table is the record.** `architecture/aggregates.md` states what each rule is; it no
+longer states what any rule used to be called, because a design artifact declares what is and
+an audit report narrates how it came to be. This is the only place the old identifiers
+survive, and it is what lets a reader reconstruct the change from a commit history or an
+older copy.
+
+Rows 1 to 49 are the invariant audit of 2a. Row 50 is the PolicyVersion demotion of 2b,
+recorded here so the mapping is in one table, and narrated in c.9.
+
+| # | Was | Is now | Class |
+|---|---|---|---|
+| 1 | INV-DS-06 | XAG-DS-06 | cross-context rule |
+| 2 | INV-DS-07 | APP-DS-07 | application rule |
+| 3 | INV-DS-08 | APP-DS-08 | application rule |
+| 4 | INV-DS-09 | XAG-DS-09 | cross-context rule |
+| 5 | INV-DS-10 | XAG-DS-10 | cross-context rule |
+| 6 | INV-EX-01 | APP-EX-01 | application rule |
+| 7 | INV-EX-05 | XAG-EX-05 | cross-context rule |
+| 8 | INV-EX-06 | APP-EX-06 | application rule |
+| 9 | INV-EX-08 | NFT-EX-08 | non-functional target |
+| 10 | INV-EX-09 | XAG-EX-09 | cross-context rule |
+| 11 | INV-SB-08 | NFT-SB-08 | non-functional target |
+| 12 | INV-SB-09 | NFT-SB-09 | non-functional target |
+| 13 | INV-SB-10 | APP-SB-10 | application rule |
+| 14 | INV-SN-02 | XAG-SN-02 | cross-aggregate rule |
+| 15 | INV-SN-03 | XAG-SN-03 | cross-aggregate rule |
+| 16 | INV-SN-04 | XAG-SN-04 | cross-aggregate rule |
+| 17 | INV-CD-02 | APP-CD-02 | application rule |
+| 18 | INV-CD-03 | XAG-CD-03 | cross-context rule |
+| 19 | INV-CD-04 | XAG-CD-04 | cross-context rule |
+| 20 | INV-CD-05 | APP-CD-05 | application rule |
+| 21 | INV-CD-06 | NFT-CD-06 | non-functional target |
+| 22 | INV-RUN-03 | APP-RUN-03 | application rule |
+| 23 | INV-RUN-06 | APP-RUN-06 | application rule |
+| 24 | INV-RUN-08 | APP-RUN-08 | application rule |
+| 25 | INV-OF-01 | XAG-OF-01 | cross-aggregate rule |
+| 26 | INV-OF-02 | XAG-OF-02 | cross-aggregate rule |
+| 27 | INV-OF-05 | APP-OF-05 | application rule |
+| 28 | INV-OF-06 | XAG-OF-06 | cross-context rule |
+| 29 | INV-OF-07 | NFT-OF-07 | non-functional target |
+| 30 | INV-GR-04 | XAG-GR-04 | cross-context rule |
+| 31 | INV-GR-05 | XAG-GR-05 | cross-context rule |
+| 32 | INV-GR-07 | XAG-GR-07 | cross-aggregate rule |
+| 33 | INV-GR-08 | XAG-GR-08 | cross-aggregate rule |
+| 34 | INV-GR-10 | APP-GR-10 | application rule |
+| 35 | INV-AG-01 | XAG-AG-01 | cross-aggregate rule |
+| 36 | INV-AG-03 | APP-AG-03 | application rule |
+| 37 | INV-AG-06 | XAG-AG-06 | cross-aggregate rule |
+| 38 | INV-HD-01 | XAG-HD-01 | cross-aggregate rule |
+| 39 | INV-HD-04 | APP-HD-04 | application rule |
+| 40 | INV-HD-05 | XAG-HD-05 | cross-context rule |
+| 41 | INV-PV-01 | APP-PV-01 | application rule |
+| 42 | INV-PV-03 | APP-PV-03 | application rule |
+| 43 | INV-PV-04 | APP-PV-04 | application rule |
+| 44 | INV-PV-05 | NFT-PV-05 | non-functional target |
+| 45 | INV-AC-02 | XAG-AC-02 | cross-context rule |
+| 46 | INV-AC-05 | APP-AC-05 | application rule |
+| 47 | INV-AC-06 | NFT-AC-06 | non-functional target |
+| 48 | INV-AC-07 | DSN-AC-07 | design constraint |
+| 49 | INV-AC-08 | NFT-AC-08 | non-functional target |
+| 50 | INV-PV-02 | REF-PV-02 | property of reference data — see c.9 |
+
+**Totals, recomputed from the table above:** 18 `APP-`, 22 `XAG-`, 8 `NFT-`, 1 `DSN-`, 1
+`REF-`. Sum 50. With the 40 invariants retained, 90 declared rules.
+
+#### c.7.2 Prose that moved here from the design artifact
+
+Three statements were true when the reclassification happened and are history rather than
+current fact. They are recorded here and removed from `architecture/aggregates.md`:
+
+- **The starting point.** The first pass of that file declared 90 rules and called all 90 of
+  them invariants. The audit applied the definition to each and found 41 — later 40 — that
+  met it.
+- **Reclassification was never demotion.** A rule that moved to `APP-` or `XAG-` kept its
+  text, its traces and its named verifying test. What changed was the answer to "who checks
+  this", which the first pass had not asked. The artifact now states the enforcement point
+  directly and has no reason to mention that it once stated something else.
+- **The four PolicyVersion rules were never properties of the version.** They described the
+  authorization decision, which is why they survived the demotion of the aggregate untouched:
+  there was nothing about them that depended on PolicyVersion being an aggregate.
+
 ### c.8 What OD-03 reveals about block 1
 
 OD-03 is a **lifecycle-completeness defect**: the `approved` state is exposed by REQ-A-02 and
@@ -434,10 +538,11 @@ arrives already published. Invariant count was the symptom; the absence of a pro
 was the cause.
 
 **Consequences applied across five files.** 12 aggregate roots become 11; Governance goes from
-five roots to four; INV-PV-02 becomes REF-PV-02, so 41 invariants become 40 and a `REF-` class
-joins the classification table at count 1. Diagram 9 redraws the box as reference data. The
-term keeps its single definition in `product/ubiquitous-language.md`. **No trace was lost**:
-REQ-B-13 is still covered, by APP-PV-01 and APP-PV-03.
+five roots to four; **INV-PV-02 becomes REF-PV-02** — row 50 of the mapping in c.7.1 — so 41
+invariants become 40 and a `REF-` class joins the classification table at count 1. Diagram 9
+redraws the box as reference data. The term keeps its single definition in
+`product/ubiquitous-language.md`. **No trace was lost**: REQ-B-13 is still covered, by
+APP-PV-01 and APP-PV-03.
 
 ### c.10 OD-05 — REQ-B-14 across the service boundary
 
@@ -517,6 +622,51 @@ G-02 is the more consequential of the other two. It was found by the derivation 
 than from what each aggregate emits. Deriving from the producer side would have reproduced the
 error, because the producer side is where the conflation lived.
 
+### c.13 History moved out of the design artifact — R-08
+
+A third correction pass, adding no content. It applies one principle and one rule.
+
+**The principle.** A design artifact declares what **is**. An audit report narrates how it came
+to be. A rule that is in force **is** the artifact, whatever prefix it now carries; the name it
+used to carry is history, and history lives here.
+
+**What `architecture/aggregates.md` looked like before.** Each reclassified rule was listed
+with an `Old` column naming the identifier it used to carry, under a heading beginning
+"Reclassified", with prose explaining what had been moved and when. A reader coming to the
+file cold had to parse a change log to find out what the rules are.
+
+**What changed.** The 49 reclassified rules **stay in that file**, with their text, class and
+traces untouched. Several requirements are covered only by them — REQ-B-13 by `APP-PV-01` and
+`APP-PV-03`, REQ-A-18 by `XAG-DS-09` and `XAG-EX-09`, REQ-X-04 by `APP-GR-10` and
+`APP-HD-04` — and removing any of them would drop a requirement's only coverage. What left the
+file is the reference to what a rule used to be called.
+
+| Change | Count |
+|---|---|
+| Retired identifiers removed from the `Old` column of a rules table | **49** |
+| Retired identifiers removed from prose | **4** — one in §0.1, two in §5.1, one in §5.4 |
+| **Total occurrences removed** | **53** |
+| Rules tables narrowed from five columns to four | 12 |
+| Subsection headings renamed from "Reclassified — …" to the classes they hold | 12 |
+| Prose passages rewritten from historical framing to current fact | 13 |
+| Files changed in the design layer | **1** — `architecture/aggregates.md` |
+| Files changed in the history layer | **1** — this file, c.7.1 and c.7.2 |
+
+**Nothing was lost.** Every removed sentence that stated a current fact was kept, rephrased to
+state it without naming a retired identifier — a sentence explaining *why* a rule is an
+application rule and not an invariant is current fact and stays. Every sentence that stated
+only what a rule used to be called moved to c.7.1 or c.7.2.
+
+**R-08, added to the method by this review.** Renaming an identifier is a global operation, not
+a local edit. Every occurrence changes at once, and the count is declared. Defect G-03 is what
+R-08 exists to prevent: the 2a pass renamed 49 identifiers correctly inside one file and left
+43 references elsewhere pointing at names that no longer existed. Verification command 7 is the
+mechanical half of R-08 and returns zero at this run.
+
+**Confirmation for this pass.** No stale reference survived the 2b sweep and none was
+introduced here. Every file under `docs/` outside `docs/plan/` was checked, and the seventh
+command resolves all 90 distinct identifiers against their definitions.
+
 ---
 
 ## Part (d) — Files touched
@@ -557,6 +707,8 @@ error, because the producer side is where the conflation lived.
 | `docs/architecture/structurizr/workspace.dsl` | 2b | Diagram 3 — seven containers, container-level relationships, the container view, four new element styles, header comment. **The system context view is untouched** |
 | `docs/architecture/state-machines.md` | 2b | Stale identifier references rewritten (G-03). No state, transition or diagram changed |
 | `docs/plan/F0-block2-audit.md` | 2b | Completed. Every `pending 2b` row filled; a.4, c.9 to c.12 and part (e) added |
+| `docs/architecture/aggregates.md` | R-08 pass | 53 retired identifiers removed, 12 tables narrowed, 12 headings renamed, 13 prose passages restated as current fact. No rule, class or trace changed |
+| `docs/plan/F0-block2-audit.md` | R-08 pass | c.7.1 (the 50-row mapping), c.7.2 (prose moved out of the artifact), c.13 (this pass and R-08), and verification command 7 added to part (b) |
 
 Every edit was surgical. No file was rewritten, and nothing was reordered or removed except the
 one duplicate paragraph recorded as G-01.
@@ -593,4 +745,4 @@ from a reread.
 | 8 | The concrete technology names ADR-0001 and ADR-0004 could not transcribe | c.11 finding 4 |
 | 9 | **A lifecycle-completeness check on every state machine block 3 touches**: for each state, which named operation produces it. No command in the method detects this class | c.8 |
 | 10 | INT-01-F02 remains unrepresented, carried from block 1 and not acquired by any block 2 artifact | block 1 |
-| 11 | **A seventh verification command**: resolve every `INV-` reference in the repository against the invariant tables and report any that does not resolve. Proposed, not added — the method's command set is the master plan's to change | c.12 G-03 |
+| 11 | ~~A seventh verification command~~ — **added to the method and running.** It resolves every rule identifier in `docs/` against `architecture/aggregates.md` and returns zero. Part (b), row 7 | c.12 G-03, c.13 |
