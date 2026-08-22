@@ -20,8 +20,13 @@
 | Export | A — Veliquen Discovery | Export | 4 — A-11 to A-14 |
 | Ingestion | B — Veliquen Control | StagingBatch, Snapshot, CorpusDocument | 5 — B-01 to B-05 |
 | Calculation | B — Veliquen Control | Run, OfficialFigure | 5 — B-06 to B-10 |
-| Governance | B — Veliquen Control | GovernanceRequest, AccessGrant, HidingDecision, PolicyVersion, AuditChain | 5 — B-11 to B-15 |
-| **Total** | — | **12 aggregate roots** | **29 endpoints** |
+| Governance | B — Veliquen Control | GovernanceRequest, AccessGrant, HidingDecision, AuditChain | 5 — B-11 to B-15 |
+| **Total** | — | **11 aggregate roots** | **29 endpoints** |
+
+The Governance context also holds **PolicyVersion** as immutable reference data. It was an
+aggregate root in sub-step 2a and was demoted in 2b: nothing in this platform writes it. The
+verdict is in `aggregates.md` §5.4. It stays inside this context because every authorization
+decision cites it, and reference data belongs where it is read.
 
 Five contexts, not more. The two services in `scenario.md` are deployment units; the five
 contexts are model boundaries. Two contexts sit inside Service A and three inside Service B,
@@ -89,9 +94,14 @@ in different directions and neither waits on the other.
 REQ-B-14 requires an audit event to be written **in the same transaction** as the action it
 records. Inside Service B (R-10) that is a local transaction and the AuditChain aggregate
 enforces it. Across the service boundary (R-9) it cannot be a local transaction without
-reintroducing the distributed transaction the service split exists to avoid. What mechanism
-gives Service A the same guarantee is a contract question, owed to sub-step 2b. It is
-recorded here as an obligation, not resolved.
+reintroducing the distributed transaction the service split exists to avoid.
+
+**Discharged in sub-step 2b, partially.** `service-contract.md` §4 records the mechanism: each
+service writes its own audit record in its own local transaction alongside the action, and
+propagation to the chain is by outbox, at least once, idempotently consumed. That satisfies
+REQ-B-14 locally in each service and not across the boundary, where chain visibility is
+at-least-once with propagation lag. The residual distance between the requirement's wording
+and any implementable design is **OD-05**, open and carried to block 3.
 
 ---
 
@@ -216,9 +226,10 @@ identifier with a backward trace and a named verifying test.
 
 | Item | Where it belongs |
 |---|---|
-| The A-to-B service contract and its event schemas | Sub-step 2b, `F0-6` |
-| Diagram 3, the container view in `structurizr/workspace.dsl` | Sub-step 2b |
+| The A-to-B service contract and its event schemas | **Done in sub-step 2b** — `service-contract.md`, `event-schemas.md` |
+| Diagram 3, the container view in `structurizr/workspace.dsl` | **Done in sub-step 2b** |
+| The transactional mechanism behind R-9 | **Done in sub-step 2b**, per §3.1; residue is OD-05 |
 | Read-model freshness on promotion (OD-01) | Block 3 |
 | Which operation approves a dataset version (OD-03) | Block 3 |
 | The requirement covering document intake, which is what closes OD-04 | Block 3 |
-| The transactional mechanism behind R-9 | Sub-step 2b, per §3.1 |
+| Reconciling REQ-B-14's wording with the boundary mechanism (OD-05) | Block 3 |

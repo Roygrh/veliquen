@@ -1,13 +1,17 @@
 /*
  * Veliquen — Structurizr DSL model.
  *
- * One model, several views. Diagram 1 (system context) is defined here as part of
- * Phase 0 block 1. Diagram 3 (containers) is added in block 2, and diagrams 6, 7 and 10
+ * One model, several views. Diagram 1 (system context) was defined here in Phase 0 block 1.
+ * Diagram 3 (containers) was added in Phase 0 block 2 sub-step 2b. Diagrams 6, 7 and 10
  * (components and deployment) are added in later phases. They share this model so they
  * cannot contradict one another.
  *
- * Question this file answers today: where does Veliquen sit in Merviquen, and who does
- * it talk to?
+ * Questions this file answers today: where does Veliquen sit in Merviquen and who does it
+ * talk to; and what are the two services made of, what stores what, and what crosses
+ * between them.
+ *
+ * Container-to-context mapping is in architecture/context-map.md. The A-to-B edges are
+ * specified in architecture/service-contract.md and architecture/event-schemas.md.
  */
 
 workspace "Veliquen" "Regulatory data discovery, control and evidence platform for Merviquen Financial Group." {
@@ -21,7 +25,37 @@ workspace "Veliquen" "Regulatory data discovery, control and evidence platform f
 
         veliquen = softwareSystem "Veliquen" "Catalogues regulated data assets, makes them discoverable and retrievable, governs access to them, and captures reproducible evidence for every reported figure." {
             tags "Veliquen"
-            /* Containers are added in Phase 0 block 2, as diagram 3. */
+
+            /*
+             * Containers, added in Phase 0 block 2 sub-step 2b as diagram 3.
+             * Every container maps to bounded contexts or read models already written in
+             * architecture/context-map.md. Nothing here introduces a part the context map
+             * or the aggregate model does not name.
+             */
+
+            discoveryApi = container "Discovery API" "Service A. Hosts the Catalog and Export bounded contexts and their 14 product endpoints. Serves the search read model and the document corpus read side." "Application" {
+                tags "ServiceA"
+            }
+            discoveryStore = container "Discovery Store" "Relational store for the Dataset aggregate with its versions, the Export aggregate and its immutable manifests, and Service A's audit outbox." "Relational database" {
+                tags "Database"
+            }
+            searchIndex = container "Search Index" "The search read model and the document corpus read side. A projection: it owns no aggregate and is rebuildable from its upstream contexts." "Search index" {
+                tags "ReadModel"
+            }
+            exportPayloadStore = container "Export Payload Store" "Export payloads. Expirable after 14 days by default and regenerable from the pinned snapshot; the manifest lives in the Discovery Store and is permanent." "Object storage" {
+                tags "Store"
+            }
+
+            controlApi = container "Control API" "Service B. Hosts the Ingestion, Calculation and Governance bounded contexts, their 15 product endpoints, and the ingestion adapters for all 23 source systems." "Application" {
+                tags "ServiceB"
+            }
+            controlStore = container "Control Store" "Relational store for staging batches, snapshots, corpus documents, runs, official figures, governance requests, grants, hiding decisions, the audit chains, the policy version reference data, and Service B's event outbox." "Relational database" {
+                tags "Database"
+            }
+
+            eventBroker = container "Event Broker" "Carries the outbox of each service to the other. At-least-once delivery, partitioned by aggregate identifier." "Message broker" {
+                tags "Broker"
+            }
         }
 
         coreBanking = softwareSystem "Core Banking Ledger" "Loans and deposits. Daily position delivery inside the evening close window." "SourceSystem"
@@ -62,10 +96,58 @@ workspace "Veliquen" "Regulatory data discovery, control and evidence platform f
 
         riskAnalyst -> ocps "Submits periodic returns, supported by evidence from Veliquen"
         externalAuditor -> ocps "Relies on the same reported figures when forming an opinion"
+
+        /*
+         * Container-level relationships, added with diagram 3.
+         * The system-level relationships above are left untouched: they are what the
+         * system context view renders, and diagram 1 does not change.
+         */
+
+        riskAnalyst -> discoveryApi "Searches the catalog and corpus, inspects lineage, requests exports"
+        externalAuditor -> discoveryApi "Downloads evidence exports and their manifests"
+        externalAuditor -> controlApi "Reproduces reported figures, verifies the audit chain"
+        complianceOfficer -> controlApi "Reviews access history, approves grants, reviews the hiding exception register"
+        closeOwner -> controlApi "Ingests batches, orchestrates runs, promotes a run to official figure"
+        platformEngineer -> discoveryApi "Operates and observes"
+        platformEngineer -> controlApi "Operates and observes"
+
+        discoveryApi -> discoveryStore "Reads and writes datasets, exports and manifests" "SQL"
+        discoveryApi -> searchIndex "Queries; projects events into it"
+        discoveryApi -> exportPayloadStore "Streams payloads in and out with bounded memory"
+        discoveryApi -> controlApi "Requests an authorization decision before serving a restricted asset or an export. Synchronous, fail-closed" "HTTPS"
+        discoveryApi -> eventBroker "Publishes audit records from its outbox; consumes domain events"
+
+        controlApi -> controlStore "Reads and writes batches, snapshots, runs, governance and the audit chains" "SQL"
+        controlApi -> eventBroker "Publishes domain events from its outbox; consumes audit records"
+
+        eventBroker -> discoveryApi "Delivers domain events from Service B"
+        eventBroker -> controlApi "Delivers audit records from Service A"
+
+        coreBanking -> controlApi "Delivers daily position data inside the close window"
+        tradingBook -> controlApi "Delivers daily position data inside the close window"
+        marketData -> controlApi "Delivers prices, curves and spreads"
+        custodian -> controlApi "Delivers holdings and NAV"
+        insuranceAdmin -> controlApi "Delivers policy and reserve data monthly"
+        referenceData -> controlApi "Delivers counterparty, instrument and FX reference data"
+        calcEngines -> controlApi "Deliver calculated components of reported figures"
+        generalLedger -> controlApi "Delivers balances and cashflows"
+        documentSources -> controlApi "Deliver documents for indexing"
+
+        discoveryApi -> identityProvider "Verifies tokens"
+        controlApi -> identityProvider "Verifies tokens and reads entitlements"
+        discoveryApi -> observability "Emits logs, traces and metrics"
+        controlApi -> observability "Emits logs, traces and metrics"
+        discoveryApi -> secretsManager "Reads credentials at startup"
+        controlApi -> secretsManager "Reads credentials at startup"
     }
 
     views {
         systemContext veliquen "SystemContext" "Diagram 1 — where Veliquen sits in Merviquen Financial Group and who it talks to." {
+            include *
+            autolayout lr
+        }
+
+        container veliquen "Containers" "Diagram 3 — the containers of Service A and Service B, what stores what, and what crosses between them." {
             include *
             autolayout lr
         }
@@ -92,6 +174,34 @@ workspace "Veliquen" "Regulatory data discovery, control and evidence platform f
                 color #ffffff
             }
             element "Regulator" {
+                background #7c3f58
+                color #ffffff
+            }
+            element "ServiceA" {
+                background #4a6fa5
+                color #ffffff
+            }
+            element "ServiceB" {
+                background #1f3c5c
+                color #ffffff
+            }
+            element "Database" {
+                shape cylinder
+                background #5b7f9e
+                color #ffffff
+            }
+            element "Store" {
+                shape cylinder
+                background #6b7280
+                color #ffffff
+            }
+            element "ReadModel" {
+                shape cylinder
+                background #8a5a44
+                color #ffffff
+            }
+            element "Broker" {
+                shape pipe
                 background #7c3f58
                 color #ffffff
             }

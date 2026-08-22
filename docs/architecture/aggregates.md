@@ -31,14 +31,17 @@
 | Governance | GovernanceRequest | mutable until approved, then frozen | — |
 | Governance | AccessGrant | mutable | — |
 | Governance | HidingDecision | mutable | — |
-| Governance | PolicyVersion | immutable per version | — |
 | Governance | AuditChain | append-only | AuditEvent (immutable entity) |
-| **Total** | **12 aggregate roots** | — | **3 internal parts** |
+| **Total** | **11 aggregate roots** | — | **3 internal parts** |
 
-**On the count.** Twelve aggregate roots, each with declared invariants below. DatasetVersion,
+**On the count.** Eleven aggregate roots, each with declared invariants below. DatasetVersion,
 ExportManifest and AuditEvent are named in the ubiquitous language and drawn in diagram 9,
 but they are not roots: none of them can be loaded, changed or transacted on independently of
 the root that contains it.
+
+**PolicyVersion was an aggregate root in sub-step 2a and is not one now.** It is immutable
+reference data held inside the Governance context and cited by identifier. The verdict and its
+reasoning are in §5.4.
 
 ### 0.1 What counts as an invariant here
 
@@ -51,12 +54,16 @@ above, one by one, **41 are invariants and 49 are not**. The 49 were not deleted
 under the aggregate it was written for, in a `Reclassified` subsection, with its text and its
 traces unchanged and a prefix naming what it actually is.
 
+Sub-step 2b moved one further row. INV-PV-02 became `REF-PV-02` when PolicyVersion was
+demoted from aggregate to reference data (§5.4), leaving **40 invariants**.
+
 | Prefix | Class | Count | Enforced by |
 |---|---|---|---|
-| `INV-` | invariant | 41 | the aggregate, at every write, from its own data |
+| `INV-` | invariant | 40 | the aggregate, at every write, from its own data |
 | `APP-` | application rule | 18 | a service or use case; may need data from outside the boundary |
 | `XAG-` | cross-aggregate or cross-context rule | 22 | a use case that must load another aggregate to evaluate it |
 | `NFT-` | non-functional target | 8 | measured, not checked. The number lives in `../product/nfrs.md` |
+| `REF-` | property of reference data | 1 | the publishing process, outside this platform's write surface |
 | `DSN-` | design constraint | 1 | satisfied at design time, not at any write |
 | **Total** | — | **90** | — |
 
@@ -333,11 +340,6 @@ and its priority are untouched.
 rather than producing a second approval record. It says nothing about the promoting user
 seeing a stale catalog, which is the decision OD-01 holds open.
 
-**INV-OF-05 bounds OD-01; it does not close it.** OD-01's failure mode is that the promoting
-user reads a stale catalog, assumes failure and repeats the promotion. INV-OF-05 guarantees
-the repeat is rejected rather than producing a second approval record. It does nothing about
-the user seeing a stale catalog, which is the decision itself and is owed to block 3.
-
 ---
 
 ## 5. Governance
@@ -448,13 +450,60 @@ that makes the sweep possible.
 | INV-HD-04 | APP-HD-04 | application rule | Every active decision appears on the hiding-exception register showing asset, reason, approver and date | REQ-X-04, C-01 |
 | INV-HD-05 | XAG-HD-05 | cross-context rule — Catalog read model | A hidden asset is absent from search results and from facet counts, not redacted | REQ-A-10, REQ-A-11, C-01 |
 
-### 5.4 PolicyVersion — root, immutable per version
+### 5.4 PolicyVersion — immutable reference data, not an aggregate
 
-| # | Invariant | Traces to |
+**Verdict of the sub-step 2b review: reference data. Demoted.** PolicyVersion was listed as
+an aggregate root in 2a. Writing the authorization contract settled the question the
+invariant audit had left hanging, and the answer is that it holds no behaviour of its own.
+
+**The test that decides it: does any command in this system write it?** An aggregate is a
+transactional boundary, and a boundary with nothing to protect at write time is not one. Three
+facts, each checkable:
+
+1. **No endpoint writes a policy version.** All 29 endpoints of
+   `../product/requirements.md` §5 are assigned to a context in `context-map.md` §5. None of
+   the five Governance endpoints creates, amends, publishes or lists a policy version. B-11
+   *consumes* one to produce a decision.
+2. **No requirement asks for policy authoring.** REQ-B-13 asks that a decision be evaluated
+   "against a versioned policy". The version is an input to the decision, never an output of
+   an operation.
+3. **Its four other rows described the decision, not the version**, and the invariant audit
+   moved all four out. What remained was a single statement of immutability — which is what
+   reference data is.
+
+Snapshot is the instructive contrast. It is also immutable and also keeps one invariant, and
+it stays an aggregate, because a command in this system produces it: a batch commit. Nothing
+in this system produces a PolicyVersion. It arrives already published.
+
+**What it is instead.** Immutable reference data held inside the Governance context, cited by
+identifier on every authorization decision and on every audit event that records one. It has
+an identity, it is versioned, and it is never edited. It has no lifecycle, no state machine,
+no command surface and no consistency boundary of its own.
+
+**What this does not change.** Every trace survives. REQ-B-13 is still covered, by APP-PV-01
+and APP-PV-03 below. The `PolicyVersion` term keeps its single definition in
+`../product/ubiquitous-language.md`. Diagram 9 keeps the box and redraws it as reference data.
+The count moves from 12 aggregate roots to 11, and Governance from five roots to four.
+
+| # | Property | Traces to |
 |---|---|---|
-| INV-PV-02 | A published policy version is never edited. A change is a new version, and the old one stays resolvable for as long as any audit event cites it | REQ-B-13, REQ-B-15, NFR-28 |
+| REF-PV-02 | A published policy version is never edited. A change is a new version, and the old one stays resolvable for as long as any audit event cites it | REQ-B-13, REQ-B-15, NFR-28 |
 
-#### Reclassified — rules of PolicyVersion that are not invariants of PolicyVersion
+Formerly INV-PV-02. It keeps its text and its traces; it is no longer an aggregate invariant,
+because there is no aggregate for it to be an invariant of, and no write inside this platform
+at which it could be checked. It is a property the publishing process guarantees.
+
+**A finding, not a decision.** No operation in this platform publishes a policy version, and
+no requirement asks for one. That is the same class of defect as OD-03 — a thing the model
+needs and no operation produces. It is recorded in `../plan/F0-block2-audit.md` and belongs to
+the block 3 lifecycle-completeness sweep. No requirement and no endpoint were invented here to
+close it.
+
+#### Rules about the authorization decision, held in this section
+
+These four were reclassified out of the PolicyVersion invariant table by the 2a invariant
+audit. They describe the decision rather than the version, which is why they survive the
+demotion unchanged: none of them was ever a property of the version.
 
 | Old | New | Class | Rule | Traces to |
 |---|---|---|---|---|
@@ -539,5 +588,11 @@ The eleven are not gaps in the model. Four are read-path properties of a project
 pagination cost, keyword and semantic retrieval, facet counts — and a projection has no
 invariants of its own to declare. Seven are platform-wide properties that hold for every
 request regardless of which aggregate it touches: correlation, probes, load shedding,
-migration compatibility, drain, container hardening, bounded response memory. Both groups are
-owed to the service contract in sub-step 2b, not to this file.
+migration compatibility, drain, container hardening, bounded response memory.
+
+Sub-step 2b discharges the contract half of that debt. `service-contract.md` covers REQ-X-01
+and REQ-A-18 at the boundary, and `event-schemas.md` covers REQ-X-06 for every event schema.
+The remainder — REQ-A-04, REQ-A-08, REQ-A-09, REQ-A-11, REQ-X-02, REQ-X-05, REQ-X-07,
+REQ-X-08, REQ-X-09 — are properties of a single service's own runtime and belong to neither
+this file nor the contract. They are verified by the named tests already recorded against them
+in `../product/requirements.md`.

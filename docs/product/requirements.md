@@ -172,6 +172,45 @@ inherits it and has only to write the missing requirement.
 
 **Owed to.** Phase 0 block 3.
 
+#### OD-05 — transactional audit across the service boundary
+
+**Raised in Phase 0 block 2, OPEN, carried to Phase 0 block 3.**
+
+**The question.** REQ-B-14 states that an audit event is written "in the same transaction as
+the action it records". When Service A serves the action and Service B owns the chain, what
+does "the same transaction" mean?
+
+**Why it is open.** The mechanism recorded in `../architecture/service-contract.md` §4
+satisfies the requirement *locally in each service*: each writes its own audit record in its
+own local transaction, atomically with the action, and propagation to the chain is by outbox,
+at least once, idempotently consumed (NFR-27). It does not satisfy the requirement *across the
+boundary*, where visibility in the AuditChain is eventual and lags by the propagation delay.
+
+The gap is in the wording, not in the design. "The same transaction" is stricter than any
+implementable design that does not put a distributed transaction across the two services —
+which is the thing the service split exists to avoid, and which INT-02 §24's fail-closed
+posture does not ask for. The requirement was not rewritten here: amending a block 1
+requirement without an elicitation trace is prohibited by the closure rules at the top of this
+file, and no interview turn addresses the boundary case.
+
+**What must remain true either way.** The property the control actually needs is unchanged and
+already holds under the recorded mechanism:
+
+1. Every access produces exactly one record. No sampling (INT-02 §16).
+2. No access can occur without one. The record is written atomically with the action that
+   discloses the data, so an action that is visible has a record.
+3. The record is tamper-evident once it reaches the chain (INT-02 §6, REQ-B-15).
+4. Every record carries the time of occurrence, so arrival order in the chain does not
+   misrepresent when the access happened.
+5. No distributed transaction crosses the service boundary.
+
+**What a resolution looks like.** Either a restatement of REQ-B-14 that says what the control
+needs rather than what a single-database implementation would do, carrying a trace to a turn
+or a declared `[engineering]` origin; or a mechanism that meets the literal wording without
+violating point 5. The first is the likelier answer and is still a decision, not an edit.
+
+**Owed to.** Phase 0 block 3.
+
 ---
 
 ## 2. Requirement matrix — Service A (Veliquen Discovery)
@@ -215,7 +254,7 @@ inherits it and has only to write the missing requirement.
 | REQ-B-11 | A run is promoted to official figure only by a subject who is not its executor, with recorded approver, basis and timestamp | INT-02 §22 (F15) | `POST /api/v1/runs/{id}/promotion` | `PromotionSegregationOfDutiesSpec` | Must |
 | REQ-B-12 | Run and batch state changes are observable as a live stream with applied backpressure | INT-04 §2 (F01) | `GET /api/v1/runs/{id}/events` | `RunEventStreamSpec` | Should |
 | REQ-B-13 | An authorization decision is issued for a subject, action and resource, combining role and attribute rules against a versioned policy | INT-02 §8, §20 (F05, F14) | `POST /api/v1/authorization/decisions` | `PolicyDecisionSpec` | Must |
-| REQ-B-14 | Every access to regulated information is recorded as an audit event, unsampled, in the same transaction as the action it records | INT-02 §2, §12, §16 (F01, F08, F11); C-03 | all governed routes | `AuditWriteTransactionalitySpec` | Must |
+| REQ-B-14 | Every access to regulated information is recorded as an audit event, unsampled, in the same transaction as the action it records. **Cross-boundary wording provisional — see OD-05** | INT-02 §2, §12, §16 (F01, F08, F11); C-03 | all governed routes | `AuditWriteTransactionalitySpec` | Must |
 | REQ-B-15 | Audit events form a hash chain; the chain is verifiable over a range and exportable for offline verification | INT-02 §6, §28 (F04, F18); INT-03 §20 (F15, F16) | `GET /api/v1/audit/events` | `AuditChainVerificationSpec` | Must |
 | REQ-B-16 | Access grants are time-boxed with a 30-day default, expire automatically, and require four-eyes approval by a subject who is neither the requester nor able to self-grant | INT-02 §18, §20 (F12–F14) | `POST /api/v1/governance-requests`, `POST /api/v1/governance-requests/{id}/approval` | `TimeBoxedGrantExpirySpec`, `FourEyesApprovalSpec` | Must |
 | REQ-B-17 | Marking a governed asset fully hidden is a governance request requiring approval by a senior approver who is neither the requester nor the asset owner; the approval records approver, reason and timestamp, and is itself an audit event | INT-01 §24 (F16); INT-02 §10 (F06, F07) | `POST /api/v1/governance-requests`, `POST /api/v1/governance-requests/{id}/approval` | `AssetHidingApprovalSpec` | Must |

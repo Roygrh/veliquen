@@ -79,7 +79,7 @@ inventing a second terminal state for the same outcome would give the model two 
 one thing. The reason field carries the difference, which is where a difference of cause and
 not of effect belongs.
 
-Traced to INV-SB-10, REQ-B-04, NFR-09, NFR-10.
+Traced to APP-SB-10, REQ-B-04, NFR-09, NFR-10.
 
 ### 1.4 On `failed`
 
@@ -128,7 +128,7 @@ stateDiagram-v2
 | RUN-X2 | Any exit from `succeeded`, `failed` or `cancelled` | Terminal means terminal | INV-RUN-04, REQ-B-08 |
 | RUN-X3 | Artifacts visible from a run that is not `succeeded` | A partial result presented as a result is the reproducibility failure C-05 forbids | INV-RUN-05, REQ-B-08 |
 | RUN-X4 | Changing the pinned snapshot, engine version or parameters after `queued` | The four evidence elements are captured at start by the system, not chosen later | INV-RUN-01, INV-RUN-02, REQ-B-07 |
-| RUN-X5 | `running` reached more than once for the same run identifier | A rerun is a new run. Re-entering `running` would make the recorded provenance ambiguous | INV-RUN-03, REQ-B-09 |
+| RUN-X5 | `running` reached more than once for the same run identifier | A rerun is a new run. Re-entering `running` would make the recorded provenance ambiguous | APP-RUN-03, REQ-B-09 |
 
 Cancellation is available from both non-terminal states, `queued` and `running`. REQ-B-10
 does not qualify the state, and a queued run that cannot be cancelled would force an operator
@@ -141,10 +141,10 @@ There is no `promoted` node in this machine, and a promoted run stays `succeeded
 Promotion creates an **OfficialFigure** aggregate (`aggregates.md` §4.2). Modelling it as a
 run state would put a governance decision inside an execution lifecycle, and would give the
 approver's identity, basis and timestamp nowhere to live except as fields on a job. It would
-also make INV-OF-05 — at most one OfficialFigure per run — a rule about a state transition
+also make APP-OF-05 — at most one OfficialFigure per run — a rule about a state transition
 rather than about the existence of a record, which is a weaker thing to enforce.
 
-Traced to INV-OF-01, REQ-B-11.
+Traced to XAG-OF-01, REQ-B-11.
 
 ---
 
@@ -173,7 +173,7 @@ superseded. These cannot.
 |---|---|---|---|
 | IRR-1 | **Batch commit.** Once a batch is `committed`, its data is visible and no operation withdraws it. A correction is a new batch | StagingBatch, `committing` to `committed` | INV-SB-03, INV-SB-06, REQ-B-03 |
 | IRR-2 | **Artifacts of a succeeded run.** Once produced, they are never edited. A correction is a new run against a new snapshot | Run, `running` to `succeeded` | INV-RUN-09, REQ-B-09 |
-| IRR-3 | **Creation of an OfficialFigure.** Immutable at creation. A correction is a new figure, never an edit, and at most one exists per run | Calculation context, outside both machines | INV-OF-04, INV-OF-05, REQ-B-11 |
+| IRR-3 | **Creation of an OfficialFigure.** Immutable at creation. A correction is a new figure, never an edit, and at most one exists per run | Calculation context, outside both machines | INV-OF-04, APP-OF-05, REQ-B-11 |
 | IRR-4 | **Append to an AuditChain.** An AuditEvent is never updated and never deleted. This is the property that makes the chain evidence rather than a log | Governance context, outside both machines | INV-AC-04, REQ-B-15 |
 
 Two of the four sit outside both diagrams above. They are listed here anyway because the
